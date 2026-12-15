@@ -3,7 +3,7 @@ import { getAuth, selectPlan } from '../services/api.js'
 import { sendAuthToExtension } from '../services/extensionBridge.js'
 import { navigate } from '../router.js'
 import BrandHeader, { StepDots } from '../components/BrandHeader.jsx'
-import { COMPARE, PLAN_NOTE, PLANS } from '../planData.js'
+import { BILLING, COMPARE, PLAN_NOTE, PLANS, PRO_PRICES } from '../planData.js'
 
 const DASHBOARD_URL = '/latest-activity'
 
@@ -63,8 +63,12 @@ export default function Pricing() {
               <div key={p.id} className={`plan ${p.available ? 'featured' : 'muted-plan'}`}>
                 {p.available ? <div className="ribbon">Available now</div> : <div className="ribbon">Checkout soon</div>}
                 <h3>{p.name}</h3>
-                <div className="price">{p.price}</div>
-                <div className="price-sub">{p.sub}</div>
+                <div className="price">{p.price}{p.id === 'pro' ? <span className="price-unit">/mo</span> : null}</div>
+                <div className="price-sub">
+                  {p.id === 'pro'
+                    ? `${PRO_PRICES.half.amount}/6 mo (save ${BILLING[1].save}) · ${PRO_PRICES.yearly.amount}/yr (save ${BILLING[2].save})`
+                    : p.sub}
+                </div>
                 <p className="tagline">{p.tagline}</p>
                 <button className={`btn ${p.available ? 'black' : 'ghost'} wide`} disabled={!p.available || busy} onClick={p.available ? startFree : undefined}>
                   {p.available && busy ? 'Please wait…' : p.cta}

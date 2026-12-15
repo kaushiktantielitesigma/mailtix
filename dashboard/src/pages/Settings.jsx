@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { navigate } from '../router.js'
-import { getAuth } from '../services/api.js'
+import { getAuth, refreshSession } from '../services/api.js'
 import { getExtensionSettings, setExtensionSettings } from '../services/extensionBridge.js'
 import { getUiPrefs, setUiPrefs } from '../uiPrefs.js'
 import { PLAN_NOTE, PLANS } from '../planData.js'
@@ -80,6 +80,8 @@ export default function Settings({ tab = 'gmail' }) {
   const [ui, setUi] = useState(getUiPrefs)
   const [ext, setExt] = useState(null)
   const [looking, setLooking] = useState(true)
+  const [plan, setPlan] = useState(() => (getAuth()?.plan || 'free').toLowerCase())
+  const [checkoutNote, setCheckoutNote] = useState('')
 
   useEffect(() => {
     let gone = false
@@ -97,6 +99,37 @@ export default function Settings({ tab = 'gmail' }) {
         })
       }
     })
+    return () => { gone = true }
+  }, [])
+
+  // After Whop redirect (?checkout=success), poll /me until plan flips to pro (webhook lag).
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('checkout') !== 'success') return undefined
+    setCheckoutNote('Payment received — activating Pro…')
+    let gone = false
+    let tries = 0
+    const tick = async () => {
+      try {
+        const next = await refreshSession()
+        if (gone) return
+        if (next?.plan) setPlan(String(next.plan).toLowerCase())
+        if (next?.plan === 'pro') {
+          setCheckoutNote('You’re on Pro. Thanks for upgrading!')
+          params.delete('checkout')
+          const qs = params.toString()
+          window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
+          return
+        }
+      } catch {
+        /* keep polling */
+      }
+      tries += 1
+      if (!gone && tries < 12) setTimeout(tick, 2500)
+      else if (!gone) setCheckoutNote('Payment received — if Pro isn’t active yet, wait a few seconds and refresh (Whop webhook).')
+    }
+    tick()
     return () => { gone = true }
   }, [])
 
@@ -124,7 +157,7 @@ export default function Settings({ tab = 'gmail' }) {
   const on = (key) => !!ext && ext[key] !== false
   const dim = (checked) => !!ext && !checked
   const section = TABS.some(([id]) => id === tab) ? tab : 'gmail'
-  const currentPlan = getAuth()?.plan || 'free'
+  const currentPlan = plan || 'free'
   const activePlan = PLANS.find((p) => p.id === currentPlan) || PLANS[0]
 
   return (
@@ -325,8 +358,11 @@ export default function Settings({ tab = 'gmail' }) {
 
             <div className="plan-current-actions">
               <a href="/plans" className="btn plan-update-btn" onClick={goPlans}>
-                Update plan
+                {currentPlan === 'pro' ? 'Change billing' : 'Upgrade to Pro'}
               </a>
+              {checkoutNote && (
+                <p className="muted small" style={{ color: '#0f766e' }}>{checkoutNote}</p>
+              )}
               <p className="muted small">{PLAN_NOTE}</p>
             </div>
           </div>

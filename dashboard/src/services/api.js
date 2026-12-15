@@ -91,6 +91,24 @@ export const fetchContacts = (params = {}) => request(`/api/tracking/contacts?${
 export const markSenderView = (id) => request(`/api/tracking/${id}/sender-view`, { method: 'POST', body: {} })
 export const deleteTracking = (id) => request(`/api/tracking/${id}`, { method: 'DELETE' })
 export const fetchGroup = (groupId) => request(`/api/tracking/groups/${groupId}`)
+
+/** Re-fetch /api/auth/me and update local plan (e.g. after Whop redirect). */
+export async function refreshSession() {
+  const auth = getAuth()
+  if (!auth?.token) return null
+  const { user } = await request('/api/auth/me')
+  const next = { ...auth, email: user.email, plan: user.plan, onboarded: user.onboarded }
+  setAuth(next)
+  return next
+}
+
+/** Whop Pro checkout: { configured, periods } */
+export const fetchBillingStatus = () => request('/api/billing/status')
+
+/** Start Whop hosted checkout for period: monthly | half | yearly → { purchaseUrl } */
+export async function startProCheckout(period = 'yearly') {
+  return request('/api/billing/checkout', { method: 'POST', body: { period } })
+}
 /** "Give permission" for users who unticked Gmail sending at sign-in. Google then returns to `returnTo`. */
 export async function grantGmailPermission(returnTo) {
   const { url } = await request('/api/gmail/connect', { method: 'POST', body: { email: getAuth()?.email, returnTo } })

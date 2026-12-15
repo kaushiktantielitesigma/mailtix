@@ -5,8 +5,11 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254 },
     // null for accounts created through Google sign-in (they have no password).
     passwordHash: { type: String, default: null },
-    // Onboarding: the plan the user picked on the pricing page (only "free" exists for now).
-    plan: { type: String, enum: ['free'], default: null },
+    // free | pro. Pro is granted via Whop membership webhooks (not the free onboarding picker).
+    plan: { type: String, enum: ['free', 'pro'], default: null },
+    billingPeriod: { type: String, enum: ['monthly', 'half', 'yearly', null], default: null },
+    whopMembershipId: { type: String, default: null },
+    whopUserId: { type: String, default: null },
     onboardedAt: { type: Date, default: null },
     // Group tracking: the Gmail account connected with the gmail.send scope. The refresh token is stored
     // AES-256-GCM encrypted and never returned by the API.

@@ -42,6 +42,22 @@ export function loadConfig(env = process.env) {
     retentionDays: num(env.RETENTION_DAYS, 365),
     pixelRateLimitPerMinute: num(env.PIXEL_RATE_LIMIT_PER_MINUTE, 600),
     authRateLimitPer15Min: num(env.AUTH_RATE_LIMIT_PER_15_MIN, 50),
+    // Whop payments (https://docs.whop.com). Paste checkout links and/or plan_ variants — leave blank = “coming soon”.
+    whopApiKey: env.WHOP_API_KEY && !env.WHOP_API_KEY.startsWith('replace_with') ? env.WHOP_API_KEY : '',
+    whopAccountId: env.WHOP_ACCOUNT_ID && env.WHOP_ACCOUNT_ID.startsWith('biz_') ? env.WHOP_ACCOUNT_ID : '',
+    whopWebhookSecret:
+      env.WHOP_WEBHOOK_SECRET && !/replace|xxxxx|your_|TODO/i.test(env.WHOP_WEBHOOK_SECRET)
+        ? env.WHOP_WEBHOOK_SECRET
+        : '',
+    whopApiBase: (env.WHOP_API_BASE || 'https://api.whop.com/api/v1').replace(/\/+$/, ''),
+    // Easiest: paste full Whop checkout URLs (https://whop.com/checkout/plan_…).
+    whopCheckoutMonthly: env.WHOP_CHECKOUT_MONTHLY || '',
+    whopCheckoutHalf: env.WHOP_CHECKOUT_HALF || '',
+    whopCheckoutYearly: env.WHOP_CHECKOUT_YEARLY || '',
+    // Optional: plan_… ids (used with API key to create metadata-linked checkouts).
+    whopVariantMonthly: env.WHOP_VARIANT_MONTHLY || '',
+    whopVariantHalf: env.WHOP_VARIANT_HALF || '',
+    whopVariantYearly: env.WHOP_VARIANT_YEARLY || '',
   }
 
   if (config.nodeEnv === 'production') {

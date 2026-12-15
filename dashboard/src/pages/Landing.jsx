@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { navigate } from '../router.js'
 import BrandLogo from '../components/BrandLogo.jsx'
-import { PLAN_NOTE, PLANS } from '../planData.js'
+import { BILLING, PLAN_NOTE, PLANS, proPriceFor } from '../planData.js'
 
 const START = '/getting-started'
 const HERO_LAPTOP = '/images/Gmail_Email_Analytics_Dashboard.png'
@@ -105,7 +105,7 @@ function go(path) {
 
 export default function Landing() {
   const [tab, setTab] = useState('tracking')
-  const [yearly, setYearly] = useState(true)
+  const [billing, setBilling] = useState('yearly')
   const detail = FEATURE_DETAIL[tab]
 
   useEffect(() => {
@@ -265,22 +265,32 @@ export default function Landing() {
       <section className="lp-section lp-pricing lp-reveal" id="pricing">
         <div className="lp-shell lp-center">
           <h2>Choose the plan that fits your needs</h2>
-          <div className="lp-billing">
-            <button type="button" className={!yearly ? 'on' : ''} onClick={() => setYearly(false)}>Monthly</button>
-            <button type="button" className={yearly ? 'on' : ''} onClick={() => setYearly(true)}>
-              Yearly <em>Save ~18%</em>
-            </button>
+          <div className="lp-billing" role="group" aria-label="Billing period">
+            {BILLING.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className={billing === b.id ? 'on' : ''}
+                onClick={() => setBilling(b.id)}
+              >
+                {b.label}
+                {b.save ? <em>Save {b.save}</em> : null}
+              </button>
+            ))}
           </div>
           <div className="lp-plans">
             {PLANS.map((p) => {
               const hot = p.id === 'pro'
-              const priceMain = p.id === 'free' ? '$0' : yearly && p.priceYearly ? p.priceYearly : p.price
-              const priceSub = p.id === 'free' ? '/forever' : yearly ? '/year' : '/month'
+              const period = BILLING.find((b) => b.id === billing) || BILLING[2]
+              const pro = proPriceFor(billing)
+              const priceMain = p.id === 'free' ? '$0' : pro.amount
+              const priceSub = p.id === 'free' ? '/forever' : period.suffix
               return (
                 <article key={p.id} className={`lp-plan${hot ? ' hot' : ''}`}>
                   {hot && <div className="lp-plan-badge">Most Popular</div>}
                   <h3>{p.name}</h3>
                   <p className="lp-price">
+                    {hot && pro.full ? <s className="lp-price-full">{pro.full}</s> : null}
                     {priceMain} <span>{priceSub}</span>
                   </p>
                   <ul>
@@ -292,7 +302,7 @@ export default function Landing() {
                     <a href={START} className="lp-btn block" onClick={go(START)}>{p.cta}</a>
                   ) : (
                     <a href="/plans" className={`lp-btn block${hot ? '' : ' ghost-dark'}`} onClick={go('/plans')}>
-                      {p.cta}
+                      {hot ? `Get Pro — ${priceMain}` : p.cta}
                     </a>
                   )}
                 </article>

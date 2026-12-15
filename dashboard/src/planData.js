@@ -2,13 +2,36 @@
  * Shared plan copy for landing, /plans, onboarding /pricing, and Settings → Plan.
  * Free = opened / not opened. Pro = who, counts, timeline, links, group per-recipient.
  * Checkout for Pro is not live yet — Free is the only plan you can activate today.
+ *
+ * Pro list price is $4.99/mo. Half-year and yearly are discounted vs paying monthly.
  */
+
+/** Billing periods shown in pricing toggles. `save` vs paying month-to-month. */
+export const BILLING = [
+  { id: 'monthly', label: 'Monthly', suffix: '/month', save: null },
+  { id: 'half', label: '6 months', suffix: '/6 mo', save: '17%' },
+  { id: 'yearly', label: 'Yearly', suffix: '/year', save: '18%' },
+]
+
+/** Pro charged amounts (USD). */
+export const PRO_PRICES = {
+  monthly: { amount: '$4.99', full: null, per: 'per month' },
+  // 6 × $4.99 = $29.94 → $24.99 (~17% off)
+  half: { amount: '$24.99', full: '$29.94', per: 'every 6 months' },
+  // 12 × $4.99 = $59.88 → $49 (~18% off)
+  yearly: { amount: '$49', full: '$59.88', per: 'per year' },
+}
+
+export function proPriceFor(billingId = 'yearly') {
+  return PRO_PRICES[billingId] || PRO_PRICES.yearly
+}
 
 export const PLANS = [
   {
     id: 'free',
     name: 'Free',
     price: '$0',
+    priceHalf: null,
     priceYearly: null,
     sub: 'forever, no card needed',
     tagline: 'Know whether an email was opened — free forever.',
@@ -32,9 +55,10 @@ export const PLANS = [
   {
     id: 'pro',
     name: 'Pro',
-    price: '$4.99',
-    priceYearly: '$49',
-    sub: 'per month · or $49/year',
+    price: PRO_PRICES.monthly.amount,
+    priceHalf: PRO_PRICES.half.amount,
+    priceYearly: PRO_PRICES.yearly.amount,
+    sub: `${PRO_PRICES.monthly.amount}/mo · ${PRO_PRICES.half.amount}/6 mo (save ${BILLING[1].save}) · ${PRO_PRICES.yearly.amount}/yr (save ${BILLING[2].save})`,
     tagline: 'See who opened, how often, and which links they clicked.',
     features: [
       'Everything in Free',
@@ -45,8 +69,9 @@ export const PLANS = [
       'All notification types + CSV export',
     ],
     limitations: [],
-    cta: 'Checkout coming soon',
-    available: false, // priced in UI; payments not live — Free remains the only activatable plan
+    cta: 'Upgrade to Pro',
+    // Live when server has WHOP_CHECKOUT_* links; UI shows “coming soon” until /api/billing/status.configured.
+    available: false,
   },
 ]
 
@@ -66,4 +91,4 @@ export const COMPARE = [
 ]
 
 export const PLAN_NOTE =
-  'Free tells you if an email was opened. Pro ($4.99/mo or $49/yr) adds who opened it, open counts, link clicks, and per-recipient tracking on group sends. Pro checkout is coming soon — start on Free today.'
+  'Free shows whether your email was opened. Pro adds who opened it, how many times, which links they clicked, and per-recipient tracking on group sends.'
