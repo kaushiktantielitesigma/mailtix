@@ -1,56 +1,129 @@
 // Tells the server when the sender is reading one of their OWN sent emails in Gmail.
-// Gmail loads the tracking image for the sender too; those loads are not the recipient opening the email.
-// While the sender reads it, the server ignores pixel hits (no count, no alert). Nothing is deleted.
-//
-// Detection works in any thread view (#sent/<id>, #inbox/<id> from "Open in Gmail", #all/<id>, #search/.../<id>):
-//  1. If the hash ends with the saved message id of a tracked email, match directly.
-//  2. Otherwise match the open message's subject + send time (within 2 min) + To address to exactly one tracked email.
+// Arm on Sent-row click BEFORE Gmail loads the tracking pixel. Do NOT blanket-suppress
+// other just-sent emails — that blocks real recipient opens.
 
 import { subscribe } from './overviewClient.js'
 import { normalizeSubject } from '../shared/format.js'
 import { parseRowTime } from './gmailLink.js'
+import { justSentList } from './justSent.js'
 
-const TICK_MS = 2_000 // short, so the window opens before Gmail's image load finishes
-const HEARTBEAT_MS = 60_000
-const MATCH_WINDOW_MS = 2 * 60_000
+const TICK_MS = 300
+const HEARTBEAT_MS = 40_000
+// Only suppress long enough for Gmail to load the sender's own pixel — then allow real recipient opens
+// even if the Sent thread is still on screen.
+const MAX_SENDER_VIEW_MS = 25_000
+const MATCH_WINDOW_MS = 3 * 60_000
 const THREAD_HASH = /^#[^/]+\/.+/
-const HASH_HEX_ID = /\/([0-9a-f]{10,32})$/i
+const SENT_LIST = /^#sent\/?$/i
+const SENT_THREAD = /^#sent\/.+/i
+const HASH_ID = /\/([^/?#]+)$/i
+const HEX_ID = /^[0-9a-f]{10,32}$/i
 
-let recent = [] // overview list, newest first
-let active = null // { id } while a tracked sent email is open
+let recent = []
+let active = null // { ids: string[], since: number }
 let lastBeat = 0
 let timer = null
+let sentThreadOpen = false
+const coveredHashes = new Set() // Sent threads whose initial self-pixel window already ended
 
-/** Direct match when the URL hash ends with the saved Gmail message id (e.g. from "Open in Gmail"). */
-function trackedIdFromHash() {
-  const m = HASH_HEX_ID.exec(location.hash)
-  if (!m) return null
-  const suffix = `/${m[1].toLowerCase()}`
-  const hits = recent.filter((t) => t.id && t.gmailLink && t.gmailLink.toLowerCase().endsWith(suffix))
-  return hits.length === 1 ? hits[0].id : null
+function catalog() {
+  const map = new Map()
+  for (const t of [...justSentList(), ...recent]) {
+    if (t?.id && !map.has(t.id)) map.set(t.id, t)
+  }
+  return [...map.values()]
 }
 
-/** The open message in Gmail, or null. Cheap when the URL is a list view (#inbox, #sent, ...). */
+function linkEndsWithId(link, mid) {
+  if (!link || !mid) return false
+  const l = link.toLowerCase()
+  const m = mid.toLowerCase()
+  return l.endsWith(`/${m}`) || l.includes(`/${m}`)
+}
+
+function trackedIdsFromHash() {
+  const m = HASH_ID.exec(location.hash)
+  if (!m) return []
+  const mid = decodeURIComponent(m[1]).toLowerCase()
+  return catalog().filter((t) => t.id && linkEndsWithId(t.gmailLink, mid)).map((t) => t.id)
+}
+
+function trackedIdsFromDom() {
+  const mids = [
+    ...new Set(
+      [...document.querySelectorAll('[data-legacy-message-id], [data-legacy-last-message-id], [data-legacy-last-non-draft-message-id]')]
+        .map((el) =>
+          (
+            el.getAttribute('data-legacy-message-id') ||
+            el.getAttribute('data-legacy-last-message-id') ||
+            el.getAttribute('data-legacy-last-non-draft-message-id') ||
+            ''
+          ).toLowerCase(),
+        )
+        .filter((id) => HEX_ID.test(id)),
+    ),
+  ]
+  const ids = []
+  for (const mid of mids) {
+    for (const t of catalog()) {
+      if (t.id && linkEndsWithId(t.gmailLink, mid) && !ids.includes(t.id)) ids.push(t.id)
+    }
+  }
+  return ids
+}
+
+function readSubject() {
+  const el =
+    document.querySelector('h2.hP') ||
+    document.querySelector('h2[data-thread-perm-id]') ||
+    document.querySelector('.ha h2') ||
+    document.querySelector('[role="main"] h2')
+  return normalizeSubject(el?.textContent)
+}
+
 function openThread() {
   if (!THREAD_HASH.test(location.hash)) return null
-  const subject = normalizeSubject(document.querySelector('h2.hP')?.textContent)
+  const subject = readSubject()
   if (!subject) return null
   const timeEl = [...document.querySelectorAll('span[title]')].find((s) => parseRowTime(s.getAttribute('title')))
-  const sentAt = parseRowTime(timeEl?.getAttribute('title'))
-  if (!sentAt) return null
+  const sentAt = parseRowTime(timeEl?.getAttribute('title')) || null
   const emails = [...document.querySelectorAll('span[email]')].map((s) => (s.getAttribute('email') || '').toLowerCase()).filter(Boolean)
-  return { subject, sentAt, emails }
+  return { subject, sentAt, emails, inSent: SENT_THREAD.test(location.hash) }
 }
 
-/** Exactly one tracked email may match; otherwise we do not claim the view. */
-function trackedIdFor(thread) {
-  const hits = recent.filter((t) => {
-    if (!t.id || normalizeSubject(t.subject) !== thread.subject) return false
-    if (Math.abs(new Date(t.sentAt).getTime() - thread.sentAt) > MATCH_WINDOW_MS) return false
-    const to = (t.recipient || '').split(',').map((s) => s.trim().toLowerCase())
-    return !thread.emails.length || thread.emails.some((e) => to.includes(e))
-  })
-  return hits.length === 1 ? hits[0].id : null
+function recipientsOf(t) {
+  return (t.recipient || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+function trackedIdsFor(thread) {
+  let candidates = catalog().filter((t) => t.id && normalizeSubject(t.subject) === thread.subject)
+  if (!candidates.length) return []
+
+  if (thread.emails.length) {
+    const withTo = candidates.filter((t) => recipientsOf(t).some((e) => thread.emails.includes(e)))
+    if (withTo.length) candidates = withTo
+  }
+
+  if (thread.sentAt) {
+    const withTime = candidates.filter((t) => Math.abs(new Date(t.sentAt).getTime() - thread.sentAt) <= MATCH_WINDOW_MS)
+    if (withTime.length) return withTime.map((t) => t.id)
+  }
+
+  if (thread.inSent || candidates.length === 1) {
+    candidates.sort((a, b) => new Date(b.sentAt).getTime() - new Date(a.sentAt).getTime())
+    const top = new Date(candidates[0].sentAt).getTime()
+    return candidates.filter((t) => Math.abs(new Date(t.sentAt).getTime() - top) <= MATCH_WINDOW_MS).map((t) => t.id)
+  }
+  return []
+}
+
+function sameIds(a, b) {
+  if (a.length !== b.length) return false
+  const set = new Set(a)
+  return b.every((id) => set.has(id))
 }
 
 function send(trackingId, closing) {
@@ -61,29 +134,89 @@ function send(trackingId, closing) {
   }
 }
 
+function setSentThreadFlag(open) {
+  if (sentThreadOpen === open) return
+  sentThreadOpen = open
+  try {
+    chrome.runtime.sendMessage({ type: 'SENT_THREAD', open }, () => void chrome.runtime.lastError)
+  } catch {
+    /* ignore */
+  }
+}
+
 function leave() {
   if (!active) return
-  send(active.id, true)
+  for (const id of active.ids) send(id, true)
   active = null
   lastBeat = 0
 }
 
+function resolveIds() {
+  if (!THREAD_HASH.test(location.hash)) return []
+  const fromHash = trackedIdsFromHash()
+  if (fromHash.length) return fromHash
+  const fromDom = trackedIdsFromDom()
+  if (fromDom.length) return fromDom
+  const thread = openThread()
+  return thread ? trackedIdsFor(thread) : []
+}
+
+function arm(ids, { force = false } = {}) {
+  if (!ids.length) return
+  const now = Date.now()
+  if (active && !sameIds(active.ids, ids)) leave()
+  if (!active) active = { ids, since: now }
+  else active.ids = ids
+  if (force || now - lastBeat >= HEARTBEAT_MS || lastBeat === 0) {
+    lastBeat = now
+    for (const id of ids) send(id, false)
+  }
+}
+
 function tick() {
+  const onSentThread = SENT_THREAD.test(location.hash)
+  setSentThreadFlag(onSentThread)
+
   if (!THREAD_HASH.test(location.hash)) {
     if (active) leave()
     return
   }
-  const id = trackedIdFromHash() || (() => {
-    const thread = openThread()
-    return thread ? trackedIdFor(thread) : null
-  })()
-  if (active && active.id !== id) leave()
-  if (!id) return
-  const now = Date.now()
-  if (!active) active = { id }
-  if (now - lastBeat >= HEARTBEAT_MS || lastBeat === 0) {
-    lastBeat = now
-    send(id, false)
+
+  // Already finished the short self-pixel window for this Sent thread — don't re-suppress.
+  if (onSentThread && coveredHashes.has(location.hash)) {
+    if (active) leave()
+    return
+  }
+
+  const ids = resolveIds()
+  if (ids.length) {
+    arm(ids)
+    if (active && Date.now() - active.since >= MAX_SENDER_VIEW_MS) {
+      coveredHashes.add(location.hash)
+      leave()
+    }
+    return
+  }
+
+  // No match: if subject is on screen, this isn't one of our tracked emails — clear suppress.
+  // If subject isn't ready yet, keep a recent pre-arm (from Sent-row click) without extending it.
+  if (!onSentThread) {
+    if (active) leave()
+    return
+  }
+  if (readSubject() && active) leave()
+}
+
+/** Before Gmail opens the thread / loads images — arm from the Sent list row. */
+function armFromSentRow(row) {
+  const subject = normalizeSubject(row.querySelector('.bog')?.textContent)
+  if (!subject) return
+  const ids = catalog()
+    .filter((t) => t.id && normalizeSubject(t.subject) === subject)
+    .map((t) => t.id)
+  if (ids.length) {
+    lastBeat = 0
+    arm(ids, { force: true })
   }
 }
 
@@ -96,6 +229,59 @@ export function watchSenderView() {
     }
   })
   timer = setInterval(tick, TICK_MS)
-  window.addEventListener('hashchange', tick)
-  window.addEventListener('pagehide', leave)
+  window.addEventListener('hashchange', () => {
+    lastBeat = 0
+    // Drop covered flag for hashes we left so a later revisit still gets a short self-pixel window.
+    for (const h of [...coveredHashes]) {
+      if (h !== location.hash) coveredHashes.delete(h)
+    }
+    tick()
+  })
+  window.addEventListener('pagehide', () => {
+    leave()
+    setSentThreadFlag(false)
+  })
+
+  document.addEventListener(
+    'mousedown',
+    (e) => {
+      if (!SENT_LIST.test(location.hash) && !SENT_THREAD.test(location.hash) && !/^#sent/i.test(location.hash)) return
+      const row = e.target instanceof Element ? e.target.closest('tr.zA') : null
+      if (row) armFromSentRow(row)
+    },
+    true,
+  )
+
+  let moTimer = 0
+  const mo = new MutationObserver(() => {
+    if (moTimer) return
+    moTimer = window.setTimeout(() => {
+      moTimer = 0
+      tick()
+    }, 50)
+  })
+  const startMo = () => {
+    if (document.body) mo.observe(document.body, { childList: true, subtree: true })
+    else requestAnimationFrame(startMo)
+  }
+  startMo()
+
+  try {
+    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (msg?.type === 'IS_SENDER_VIEWING') {
+        const ids = resolveIds()
+        const open = SENT_THREAD.test(location.hash)
+        // Only re-arm when this tracking actually matches the open thread.
+        if (open && msg.trackingId && ids.includes(msg.trackingId)) arm(ids, { force: true })
+        sendResponse({
+          open,
+          ids,
+          matches: msg.trackingId ? ids.includes(msg.trackingId) : false,
+        })
+        return true
+      }
+    })
+  } catch {
+    /* ignore */
+  }
 }

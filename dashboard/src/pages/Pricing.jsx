@@ -3,7 +3,7 @@ import { getAuth, selectPlan } from '../services/api.js'
 import { sendAuthToExtension } from '../services/extensionBridge.js'
 import { navigate } from '../router.js'
 import BrandHeader, { StepDots } from '../components/BrandHeader.jsx'
-import { COMPARE, PLANS } from '../planData.js'
+import { COMPARE, PLAN_NOTE, PLANS } from '../planData.js'
 
 const DASHBOARD_URL = '/latest-activity'
 
@@ -45,7 +45,7 @@ export default function Pricing() {
       <main className="mk-wide">
         <StepDots step={2} />
         <h1 className="mk-title">Choose the plan that best fits your needs</h1>
-        <p className="mk-sub">Start free today. Paid plans are on the way and will never be required for the features below.</p>
+        <p className="mk-sub">{PLAN_NOTE}</p>
 
         {error && <div className="error" style={{ maxWidth: 520, margin: '0 auto 14px' }}>{error}</div>}
 
@@ -61,7 +61,7 @@ export default function Pricing() {
           <div className="plans">
             {PLANS.map((p) => (
               <div key={p.id} className={`plan ${p.available ? 'featured' : 'muted-plan'}`}>
-                {p.available && <div className="ribbon">Available now</div>}
+                {p.available ? <div className="ribbon">Available now</div> : <div className="ribbon">Checkout soon</div>}
                 <h3>{p.name}</h3>
                 <div className="price">{p.price}</div>
                 <div className="price-sub">{p.sub}</div>
@@ -70,16 +70,11 @@ export default function Pricing() {
                   {p.available && busy ? 'Please wait…' : p.cta}
                 </button>
                 <ul>
-                  {p.features.map((f) => {
-                    // Planned features of unavailable plans are NOT checked: they don't exist yet.
-                    const live = p.available || f.startsWith('Everything in')
-                    return (
-                      <li key={f} className={live ? '' : 'planned'}>
-                        <span className={live ? 'yes' : 'no'}>{live ? '✓' : '○'}</span> {f}
-                        {!live && <em className="soon">planned</em>}
-                      </li>
-                    )
-                  })}
+                  {p.features.map((f) => (
+                    <li key={f}>
+                      <span className="yes">✓</span> {f}
+                    </li>
+                  ))}
                 </ul>
               </div>
             ))}
@@ -89,7 +84,7 @@ export default function Pricing() {
         <h2 className="mk-h2">Compare plans</h2>
         <div className="compare">
           <table>
-            <thead><tr><th>Feature</th><th>Free</th><th>Pro</th><th>Team</th></tr></thead>
+            <thead><tr><th>Feature</th><th>Free</th><th>Pro</th></tr></thead>
             <tbody>
               {COMPARE.map(([name, ...cells]) => (
                 <tr key={name}><td>{name}</td>{cells.map((c, i) => (<td key={i} className="c"><Cell v={c} /></td>))}</tr>

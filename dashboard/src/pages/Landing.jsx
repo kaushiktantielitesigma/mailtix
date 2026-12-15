@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { navigate } from '../router.js'
 import BrandLogo from '../components/BrandLogo.jsx'
+import { PLAN_NOTE, PLANS } from '../planData.js'
 
 const START = '/getting-started'
 const HERO_LAPTOP = '/images/Gmail_Email_Analytics_Dashboard.png'
@@ -74,38 +75,6 @@ const MORE = [
   { title: 'Manage Notification', body: 'Stay updated with real-time alerts', icon: 'bell' },
   { title: 'Secure Sharing', body: 'Share emails & files safely', icon: 'lock' },
   { title: 'Analytics', body: 'Measure performance with clear insights', icon: 'chart' },
-]
-
-const PLANS_UI = [
-  {
-    id: 'free',
-    name: 'Free',
-    monthly: 0,
-    yearly: 0,
-    features: ['Open detection with ✓✓ marks', 'Dashboard & activity feed', 'Contacts & notifications', 'Gmail integration'],
-    cta: 'Get Started Free',
-    available: true,
-  },
-  {
-    id: 'pro',
-    name: 'Pro',
-    monthly: null,
-    yearly: null,
-    badge: 'Most Popular',
-    features: ['Everything in Free', 'Link click tracking', 'Click counts & top links', 'Price coming soon'],
-    cta: 'Coming soon',
-    available: false,
-    highlight: true,
-  },
-  {
-    id: 'business',
-    name: 'Team',
-    monthly: null,
-    yearly: null,
-    features: ['Everything in Pro', 'Shared team dashboard', 'Team analytics', 'Admin controls'],
-    cta: 'Coming soon',
-    available: false,
-  },
 ]
 
 const QUOTES = [
@@ -299,25 +268,20 @@ export default function Landing() {
           <div className="lp-billing">
             <button type="button" className={!yearly ? 'on' : ''} onClick={() => setYearly(false)}>Monthly</button>
             <button type="button" className={yearly ? 'on' : ''} onClick={() => setYearly(true)}>
-              Yearly <em>Save 20%</em>
+              Yearly <em>Save ~18%</em>
             </button>
           </div>
           <div className="lp-plans">
-            {PLANS_UI.map((p) => {
-              const price = yearly ? p.yearly : p.monthly
-              const priced = typeof price === 'number'
+            {PLANS.map((p) => {
+              const hot = p.id === 'pro'
+              const priceMain = p.id === 'free' ? '$0' : yearly && p.priceYearly ? p.priceYearly : p.price
+              const priceSub = p.id === 'free' ? '/forever' : yearly ? '/year' : '/month'
               return (
-                <article key={p.id} className={`lp-plan${p.highlight ? ' hot' : ''}`}>
-                  {p.badge && <div className="lp-plan-badge">{p.badge}</div>}
+                <article key={p.id} className={`lp-plan${hot ? ' hot' : ''}`}>
+                  {hot && <div className="lp-plan-badge">Most Popular</div>}
                   <h3>{p.name}</h3>
                   <p className="lp-price">
-                    {priced ? (
-                      <>
-                        ${price.toFixed(price % 1 ? 2 : 0)} <span>/month</span>
-                      </>
-                    ) : (
-                      <>TBD <span>pricing soon</span></>
-                    )}
+                    {priceMain} <span>{priceSub}</span>
                   </p>
                   <ul>
                     {p.features.map((f) => (
@@ -327,7 +291,7 @@ export default function Landing() {
                   {p.available ? (
                     <a href={START} className="lp-btn block" onClick={go(START)}>{p.cta}</a>
                   ) : (
-                    <a href="/plans" className={`lp-btn block${p.highlight ? '' : ' ghost-dark'}`} onClick={go('/plans')}>
+                    <a href="/plans" className={`lp-btn block${hot ? '' : ' ghost-dark'}`} onClick={go('/plans')}>
                       {p.cta}
                     </a>
                   )}
@@ -336,7 +300,7 @@ export default function Landing() {
             })}
           </div>
           <p className="lp-plans-note">
-            Free includes open detection. Link click tracking is Pro — pricing coming soon.{' '}
+            {PLAN_NOTE}{' '}
             <a href="/plans" onClick={go('/plans')}>See full plans →</a>
           </p>
         </div>

@@ -9,6 +9,7 @@ import ClickEvent from '../models/ClickEvent.js'
 import EmailGroup from '../models/EmailGroup.js'
 import { createTrackingToken, hashTrackingToken } from '../services/token.service.js'
 import { MAX_LINKS_PER_EMAIL, sanitizeLinks } from '../services/links.service.js'
+import { CLASSIFICATIONS } from '../services/openClassification.service.js'
 
 const createSchema = z.object({
   recipient: z.string().trim().max(2000).default(''),
@@ -73,14 +74,54 @@ export async function saveGmailLink(req, res) {
   res.status(204).end()
 }
 
-const SENDER_GRACE_MS = 15_000 // the image can load a moment before the extension notices the thread
-const SENDER_HEARTBEAT_MS = 2 * 60_000 // the extension pings every minute; the window lasts 2 minutes past the last ping
-const SENDER_CLOSE_MS = 10_000 // after the sender leaves the thread, late loads are still covered briefly
+const SENDER_GRACE_MS = 15_000 // pixel often loads before the extension notices the open thread
+const SENDER_HEARTBEAT_MS = 30_000 // short window — content script ends suppress after ~25s even if Sent stays open
+const SENDER_CLOSE_MS = 5_000 // after the sender leaves the thread, late loads are still covered briefly
 const senderViewSchema = z.object({ closing: z.boolean().optional() })
 
 /**
+ * Undo opens that raced ahead of the sender-view report (Gmail loads the pixel before we can mark the window).
+ * Keeps raw PixelHitEvent rows, reclassifies them as sender_view, and rolls back openCount / OpenEvents.
+ */
+async function suppressRecentSenderOpens(trackingId, from) {
+  const since = new Date(from)
+  const opens = await OpenEvent.find({ trackingId, occurredAt: { $gte: since } }).select('_id').lean()
+  await PixelHitEvent.updateMany(
+    {
+      trackingId,
+      occurredAt: { $gte: since },
+      classification: {
+        $in: [
+          CLASSIFICATIONS.OPEN_DETECTED,
+          CLASSIFICATIONS.OPEN_CANDIDATE,
+          CLASSIFICATIONS.PENDING,
+          CLASSIFICATIONS.UNCERTAIN,
+        ],
+      },
+    },
+    { $set: { classification: CLASSIFICATIONS.SENDER_VIEW, notificationSent: false } },
+  )
+  if (!opens.length) return
+
+  await OpenEvent.deleteMany({ _id: { $in: opens.map((o) => o._id) } })
+  const remaining = await OpenEvent.find({ trackingId }).sort({ occurredAt: 1 }).select('occurredAt').lean()
+  const openCount = remaining.length
+  await Tracking.updateOne(
+    { _id: trackingId },
+    {
+      $set: {
+        openCount,
+        status: openCount > 0 ? 'opened' : 'sent',
+        firstOpenedAt: remaining[0]?.occurredAt ?? null,
+        lastOpenedAt: remaining[openCount - 1]?.occurredAt ?? null,
+      },
+    },
+  )
+}
+
+/**
  * The extension reports that the owner is reading this sent email in Gmail (heartbeat), or has left it (closing).
- * Only changes the sender-view window used by the pixel. Nothing is deleted or counted here.
+ * Sets the sender-view window and undoes any open that raced in during the grace period.
  */
 export async function senderView(req, res) {
   const { id } = req.params
@@ -99,6 +140,9 @@ export async function senderView(req, res) {
   const active = !!tracking.senderViewUntil && tracking.senderViewUntil.getTime() > now
   const from = active && tracking.senderViewFrom ? tracking.senderViewFrom : new Date(now - SENDER_GRACE_MS)
   await Tracking.updateOne({ _id: id }, { $set: { senderViewFrom: from, senderViewUntil: new Date(now + SENDER_HEARTBEAT_MS) } })
+  // First window only: undo opens that raced in just before we noticed the sender.
+  // (Later heartbeats must not erase a real recipient open while Sent stays open.)
+  if (!active) await suppressRecentSenderOpens(id, from)
   res.status(204).end()
 }
 

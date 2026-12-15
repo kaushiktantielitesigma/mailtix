@@ -181,13 +181,25 @@ export function showBanner(root, text, tone = 'error') {
     tone === 'info'
       ? 'margin:6px 12px;padding:6px 10px;border-radius:6px;background:#eff6ff;color:#1e40af;font:12px system-ui,sans-serif;'
       : 'margin:6px 12px;padding:6px 10px;border-radius:6px;background:#fef2f2;color:#991b1b;font:12px system-ui,sans-serif;'
+  // Keep the banner inside the compose root so clearBanner can always find it.
   const toggle = root.querySelector(`.${TOGGLE_CLASS}`)
-  const host = toggle?.parentElement?.closest('table, div') || root
-  host.insertAdjacentElement('afterend', banner)
+  if (toggle?.parentElement) toggle.parentElement.appendChild(banner)
+  else root.appendChild(banner)
 }
 
 export function clearBanner(root) {
+  if (!root) return
   root.querySelectorAll(`.${BANNER_CLASS}`).forEach((n) => n.remove())
+  // Remove banners left by older placements (sibling after host / compose root).
+  let sib = root.nextElementSibling
+  while (sib?.classList?.contains(BANNER_CLASS)) {
+    const gone = sib
+    sib = sib.nextElementSibling
+    gone.remove()
+  }
+  root.parentElement?.querySelectorAll(`:scope > .${BANNER_CLASS}`).forEach((n) => {
+    if (!root.contains(n)) n.remove()
+  })
 }
 
 // One stylesheet for every compose toggle. Everything is scoped under .mailpulse-toggle and resets

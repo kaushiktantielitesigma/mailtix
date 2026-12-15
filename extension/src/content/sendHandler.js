@@ -15,6 +15,7 @@ import { hasPixel, injectPixel } from './pixelInjector.js'
 import { collectLinks, linkifyText, rewriteLinks } from './linkRewriter.js'
 import { buildGroupTemplate, groupBlocker } from './groupTemplate.js'
 import { API_BASE_URL } from '../shared/api.js'
+import { rememberJustSent } from './justSent.js'
 
 // Per compose window state. WeakMap -> no leaks, no token mixing between windows.
 const states = new WeakMap()
@@ -46,6 +47,7 @@ const ask = (message) =>
 async function requestTracking(recipient, subject, links, groupFallback) {
   const res = await ask({ type: 'CREATE_TRACKING', recipient, subject, links, groupFallback })
   if (!res?.ok) throw new Error(res?.error || 'Tracking failed')
+  if (res.trackingId) rememberJustSent({ id: res.trackingId, subject, recipient })
   return res
 }
 
@@ -56,16 +58,36 @@ function press(btn) {
   }
 }
 
-/** Short message at the bottom of the Gmail page (the compose window may already be gone). */
-function pageToast(text, tone = 'info', ms = 9000) {
+/** Quiet confirmation away from Gmail’s bottom-left snackbar / badge. */
+function pageToast(text, tone = 'info', ms = 4200) {
+  document.querySelectorAll('.mailpulse-toast').forEach((n) => n.remove())
   const el = document.createElement('div')
+  el.className = 'mailpulse-toast'
   el.textContent = text
   el.setAttribute('role', 'status')
-  el.style.cssText = `position:fixed;left:24px;bottom:24px;z-index:2147483646;max-width:440px;padding:10px 14px;border-radius:8px;
-    font:13px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.18);
-    ${tone === 'error' ? 'background:#fef2f2;color:#991b1b;' : 'background:#1f2937;color:#fff;'}`
+  el.style.cssText = `position:fixed;right:24px;bottom:28px;z-index:2147483646;max-width:320px;padding:10px 14px;border-radius:10px;
+    font:500 13px/1.35 "Google Sans",system-ui,sans-serif;letter-spacing:.01em;box-shadow:0 8px 24px rgba(0,0,0,.16);
+    ${tone === 'error' ? 'background:#fef2f2;color:#991b1b;border:1px solid #fecaca;' : 'background:#202124;color:#fff;'}`
   document.body.appendChild(el)
   setTimeout(() => el.remove(), ms)
+}
+
+// After a permission miss, skip the group API round-trip for a while (Send stays fast on Free).
+let groupSkip = null // { code, until }
+function rememberGroupSkip(code) {
+  if (!['GMAIL_NOT_CONNECTED', 'GMAIL_NOT_CONFIGURED', 'GMAIL_ACCOUNT_MISMATCH'].includes(code)) return
+  groupSkip = { code, until: Date.now() + 6 * 60 * 60 * 1000 }
+}
+function clearGroupSkip() {
+  groupSkip = null
+}
+function activeGroupSkip() {
+  if (!groupSkip) return null
+  if (Date.now() > groupSkip.until) {
+    groupSkip = null
+    return null
+  }
+  return groupSkip.code
 }
 
 const DISCARD = 'div[role="button"][aria-label^="Discard draft"], div[role="button"][data-tooltip^="Discard draft"]'
@@ -103,22 +125,29 @@ async function sendAsGroup(root, { body, subject }) {
   const blocker = groupBlocker({ root, body, subject, recipients, find }) || (fromEmail ? null : 'sender account not found')
   if (blocker) {
     console.info(`[MailPulse] sent as one tracked email (not per recipient): ${blocker}`)
-    // Several recipients but not split: say why, so a "who opened" gap is never silent.
-    if (recipients.length > 1) pageToast(`MailPulse tracked this email as a whole (${blocker}), so it cannot show which recipient opened it.`)
+    // Silent fallback — no under-Send / toast noise; dashboard shows tracking limits.
     return { sent: false }
   }
 
+  const skipped = activeGroupSkip()
+  if (skipped) {
+    console.info('[MailPulse] group send skipped (cached):', skipped)
+    return { sent: false, groupFallback: PERMISSION_FALLBACK[skipped] }
+  }
+
   const { html, links } = buildGroupTemplate(body, API_BASE_URL)
-  showBanner(root, `MailPulse: sending to ${recipients.length} recipients…`, 'info')
+  // No under-Send progress banner — silent until success or a real error.
   const payload = { subject, fromEmail, fromName: readFromName(root), gmailBase: gmailBase(), html, links, recipients }
   const res = await ask({ type: 'SEND_GROUP', payload })
 
   if (!res?.ok) {
     console.info('[MailPulse] group send not used:', res?.code, res?.error)
     if (FALLBACK_CODES.has(res?.code) || res?.status === 413) {
-      fallbackHint(res?.code)
+      rememberGroupSkip(res?.code)
+      // Permission / Free fallbacks: send normally with no compose messaging (dashboard shows the note).
       if (!['GMAIL_NOT_CONNECTED', 'GMAIL_NOT_CONFIGURED', 'GMAIL_ACCOUNT_MISMATCH'].includes(res?.code)) {
-        pageToast(`MailPulse tracked this email as a whole: ${res?.error || res?.code}`)
+        fallbackHint(res?.code)
+        pageToast(`Tracked as one email · ${res?.error || res?.code}`, 'error')
       }
       return { sent: false, groupFallback: PERMISSION_FALLBACK[res?.code] }
     }
@@ -130,19 +159,23 @@ async function sendAsGroup(root, { body, subject }) {
   }
 
   const { sent = [], failed = [] } = res.data
+  clearGroupSkip()
+  for (const s of sent) {
+    if (s.trackingId) rememberJustSent({ id: s.trackingId, subject, recipient: s.email || s.name || '' })
+  }
   stateFor(root).groupSent = true
   const discard = root.querySelector(DISCARD)
   if (discard) press(discard)
-  else showBanner(root, 'MailPulse sent this email to every recipient. Close this draft without sending.', 'info')
+  else showBanner(root, 'Already sent to every recipient. Discard this draft.', 'info')
 
   if (failed.length) {
     pageToast(
-      `MailPulse sent to ${sent.map(nameOf).join(', ')}. NOT sent to ${failed.map(nameOf).join(', ')}: ${failed[0].error}. Send it to them again.`,
+      `Sent to ${sent.map(nameOf).join(', ')}. Not sent: ${failed.map(nameOf).join(', ')}.`,
       'error',
-      20000,
+      12000,
     )
   } else {
-    pageToast(`Sent to ${sent.length} recipients. MailPulse will tell you who opens it.`)
+    pageToast(`Sent to ${sent.length} recipients`)
   }
   return { sent: true }
 }
@@ -171,7 +204,7 @@ function intercept(root, sendBtn, event) {
     // Copies already went out through MailPulse: sending the draft too would deliver it twice.
     event.preventDefault()
     event.stopImmediatePropagation()
-    showBanner(root, 'MailPulse already sent this email to every recipient. Discard this draft.', 'info')
+    showBanner(root, 'Already sent to every recipient. Discard this draft.', 'info')
     return true
   }
   if (!isTrackingOn(root)) return false // tracking off: leave the email completely untouched

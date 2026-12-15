@@ -3,7 +3,7 @@ import { navigate } from '../router.js'
 import { getAuth } from '../services/api.js'
 import { getExtensionSettings, setExtensionSettings } from '../services/extensionBridge.js'
 import { getUiPrefs, setUiPrefs } from '../uiPrefs.js'
-import { PLANS } from '../planData.js'
+import { PLAN_NOTE, PLANS } from '../planData.js'
 
 const HOURS = [6, 12, 24, 48, 72]
 const DEFAULT_PREFS = { firstOpen: true, notOpened: false, notOpenedHours: 24, multipleOpens: false, reopened: false, linkClicks: true }
@@ -327,7 +327,7 @@ export default function Settings({ tab = 'gmail' }) {
               <a href="/plans" className="btn plan-update-btn" onClick={goPlans}>
                 Update plan
               </a>
-              <p className="muted small">Who opened, open counts, and link tracking are on Pro. Compare plans anytime.</p>
+              <p className="muted small">{PLAN_NOTE}</p>
             </div>
           </div>
         </section>

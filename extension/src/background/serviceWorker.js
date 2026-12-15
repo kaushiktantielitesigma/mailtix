@@ -4,6 +4,10 @@ import { getPrefs } from '../shared/notifPrefs.js'
 const POLL_ALARM = 'mailpulse-poll'
 const ICON = 'mailpulse-logo-128.png'
 const HOUR = 3_600_000
+// Wait for sender-view suppress before firing "first open" (Gmail loads the pixel as soon as Sent is opened).
+const FIRST_OPEN_CONFIRM_MS = 5_000
+const pendingFirstOpen = new Map() // trackingId -> timeout id
+let gmailSentThreadOpen = false // any Gmail tab currently viewing a #sent/<thread>
 
 // ---------- overview cache (shared by the Gmail widget, sent-list marks and popup) ----------
 let cache = { at: 0, data: null }
@@ -52,6 +56,9 @@ function detectEvents(items, state, prefs, baseline) {
   for (const item of items) {
     const prev = state.emails[item.id]
 
+    // Sender-view undo can drop openCount back to 0 — allow a later real open to notify again.
+    if (item.openCount === 0) delete state.firstNotified[item.id]
+
     if (baseline) {
       // Remember existing opens/clicks so the next poll does not treat them as brand-new.
       if (item.openCount > 0) state.firstNotified[item.id] = true
@@ -69,12 +76,11 @@ function detectEvents(items, state, prefs, baseline) {
         state.clickNotified[item.id] = true
       }
 
-      // First open only (once per email). Re-opens never notify unless prefs reopened/multipleOpens.
-      if (prefs.firstOpen && item.openCount > 0 && !state.firstNotified[item.id]) {
+      // First open only (once per email). Mark notified only after confirm (see scheduleFirstOpenNotif).
+      if (prefs.firstOpen && item.openCount > 0 && !state.firstNotified[item.id] && !pendingFirstOpen.has(item.id)) {
         const crossedToOpen = !prev || (prev.count === 0 && item.openCount > prev.count)
         if (crossedToOpen || (!prev && item.openCount > 0)) {
           events.push({ kind: 'first', item })
-          state.firstNotified[item.id] = true
         }
       } else if (prev && item.openCount > prev.count && prev.count > 0) {
         const gap = new Date(item.lastOpenedAt) - new Date(prev.lastOpenedAt)
@@ -115,6 +121,119 @@ async function notifyGmailTabs() {
   }
 }
 
+function showNotif(kind, item, notOpenedHours) {
+  const text = TEXT[kind](item, notOpenedHours)
+  const id =
+    kind === 'click' ? `click-${item.id}` : kind === 'first' ? `first-${item.id}` : `${kind}-${item.id}-${item.openCount}`
+  const openedAt =
+    kind === 'click'
+      ? item.lastClickedAt || item.firstClickedAt
+      : kind === 'first'
+        ? item.firstOpenedAt || item.lastOpenedAt
+        : item.lastOpenedAt
+  const notifAt = new Date()
+  console.log('[MailPulse notif]', {
+    kind,
+    subject: item.subject,
+    recipient: item.recipient,
+    receiverOpenedAt: openedAt ? new Date(openedAt).toLocaleTimeString() : '—',
+    chromeNotifAt: notifAt.toLocaleTimeString(),
+    delaySec: openedAt ? `${((notifAt.getTime() - new Date(openedAt).getTime()) / 1000).toFixed(1)}s` : '—',
+  })
+  chrome.notifications.create(id, {
+    type: 'basic',
+    iconUrl: chrome.runtime.getURL(ICON),
+    requireInteraction: true,
+    priority: 2,
+    ...text,
+  })
+}
+
+function askTab(tabId, message) {
+  return new Promise((resolve) => {
+    try {
+      chrome.tabs.sendMessage(tabId, message, (res) => {
+        if (chrome.runtime.lastError) resolve(null)
+        else resolve(res || null)
+      })
+    } catch {
+      resolve(null)
+    }
+  })
+}
+
+/** Ask Gmail tabs whether the sender is viewing Sent / this tracking. */
+async function senderViewCheck(trackingId) {
+  let onSent = gmailSentThreadOpen
+  let matches = false
+  const tabs = await chrome.tabs.query({ url: 'https://mail.google.com/*' })
+  for (const tab of tabs) {
+    const hash = (() => {
+      try {
+        return new URL(tab.url || '').hash || ''
+      } catch {
+        return ''
+      }
+    })()
+    if (/^#sent\/.+/i.test(hash)) onSent = true
+    const res = await askTab(tab.id, { type: 'IS_SENDER_VIEWING', trackingId })
+    if (res?.open) onSent = true
+    if (res?.matches) matches = true
+  }
+  return { onSent, matches }
+}
+
+/** Delay first-open Chrome notifs until sender-view has had a chance to undo a Sent-folder self-open. */
+function scheduleFirstOpenNotif(item) {
+  if (pendingFirstOpen.has(item.id)) return
+  const trackingId = item.id
+  const timer = setTimeout(async () => {
+    pendingFirstOpen.delete(trackingId)
+    try {
+      // Only skip when the sender is viewing THIS exact email in Sent.
+      // Being somewhere else in Sent must not block or delay a real recipient open.
+      const check = await senderViewCheck(trackingId)
+      if (check.matches) {
+        console.info('[MailPulse] skip first-open notif — sender viewing this email', trackingId)
+        await markSenderView(trackingId, { closing: false }).catch(() => {})
+        cancelFirstOpenNotif(trackingId)
+        cache = { at: 0, data: null }
+        return
+      }
+      cache = { at: 0, data: null }
+      const data = await fetchOverview({ force: true })
+      const fresh = [...(data.recent || []), ...(data.activity || [])].find((i) => i.id === trackingId)
+      if (!fresh || fresh.openCount < 1) return // suppressed as sender_view
+      const again = await senderViewCheck(trackingId)
+      if (again.matches) {
+        console.info('[MailPulse] skip first-open notif after recheck — sender viewing this email', trackingId)
+        await markSenderView(trackingId, { closing: false }).catch(() => {})
+        return
+      }
+      const { notifState } = await chrome.storage.local.get('notifState')
+      const state = notifState || { emails: {}, notOpened: {}, firstNotified: {} }
+      if (!state.firstNotified) state.firstNotified = {}
+      if (state.firstNotified[trackingId]) return
+      state.firstNotified[trackingId] = true
+      await chrome.storage.local.set({ notifState: state })
+      showNotif('first', fresh)
+      notifyGmailTabs()
+    } catch (err) {
+      console.warn('[MailPulse] first-open confirm failed:', err?.message)
+    }
+  }, FIRST_OPEN_CONFIRM_MS)
+  pendingFirstOpen.set(trackingId, timer)
+}
+
+function cancelFirstOpenNotif(trackingId) {
+  const timer = pendingFirstOpen.get(trackingId)
+  if (timer) {
+    clearTimeout(timer)
+    pendingFirstOpen.delete(trackingId)
+  }
+  chrome.notifications.clear(`first-${trackingId}`)
+}
+
 async function checkForNewOpens() {
   let data
   try {
@@ -139,40 +258,18 @@ async function checkForNewOpens() {
   // Any open/click-count change: tell the open Gmail tabs to redraw their marks now (no 15s wait).
   if ([...unique.values()].some((i) => before[i.id] !== `${i.openCount}:${i.clickCount ?? 0}`)) notifyGmailTabs()
 
-  // First-open Chrome notify always fires (even with Gmail focused) so it cannot be lost if the
-  // in-Gmail toast misses a race. Other kinds still skip when the user is already watching Gmail.
+  // First-open is delayed so a sender viewing Sent can suppress the false open first.
+  // Other kinds still skip when the user is already watching Gmail.
   const seeingItInGmail = await userIsLookingAtGmailWithWidget()
   if (events.length) {
-    // Group emails can produce several first opens at once (one per recipient): show them all, in open order.
     events.sort((a, b) => new Date(a.item.firstOpenedAt || 0) - new Date(b.item.firstOpenedAt || 0))
     for (const { kind, item } of events.slice(0, 6)) {
-      if (seeingItInGmail && kind !== 'notOpened' && kind !== 'first') continue
-      const text = TEXT[kind](item, prefs.notOpenedHours)
-      // Stable ids: first/click notify once per email (re-open must not create a new popup).
-      const id =
-        kind === 'click' ? `click-${item.id}` : kind === 'first' ? `first-${item.id}` : `${kind}-${item.id}-${item.openCount}`
-      const openedAt =
-        kind === 'click'
-          ? item.lastClickedAt || item.firstClickedAt
-          : kind === 'first'
-            ? item.firstOpenedAt || item.lastOpenedAt
-            : item.lastOpenedAt
-      const notifAt = new Date()
-      console.log('[MailPulse notif]', {
-        kind,
-        subject: item.subject,
-        recipient: item.recipient,
-        receiverOpenedAt: openedAt ? new Date(openedAt).toLocaleTimeString() : '—',
-        chromeNotifAt: notifAt.toLocaleTimeString(),
-        delaySec: openedAt ? `${((notifAt.getTime() - new Date(openedAt).getTime()) / 1000).toFixed(1)}s` : '—',
-      })
-      chrome.notifications.create(id, {
-        type: 'basic',
-        iconUrl: chrome.runtime.getURL(ICON),
-        requireInteraction: true, // stays on screen until the user closes it
-        priority: 2,
-        ...text,
-      })
+      if (kind === 'first') {
+        scheduleFirstOpenNotif(item)
+        continue
+      }
+      if (seeingItInGmail && kind !== 'notOpened') continue
+      showNotif(kind, item, prefs.notOpenedHours)
     }
   }
 
@@ -239,9 +336,24 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true
   }
 
+  if (msg?.type === 'SENT_THREAD') {
+    gmailSentThreadOpen = !!msg.open
+    // Do not cancel/suppress all pending opens here — only matched Sent-thread views should.
+    sendResponse({ ok: true })
+    return true
+  }
+
   if (msg?.type === 'SENDER_VIEW') {
     markSenderView(msg.trackingId, { closing: !!msg.closing })
-      .then(() => sendResponse({ ok: true }))
+      .then(async () => {
+        if (!msg.closing) {
+          cancelFirstOpenNotif(msg.trackingId)
+          cache = { at: 0, data: null }
+          // Refresh state so openCount undo is visible and false toasts stop.
+          checkForNewOpens().catch(() => {})
+        }
+        sendResponse({ ok: true })
+      })
       .catch((err) => sendResponse({ ok: false, code: err.code, error: err.message }))
     return true
   }

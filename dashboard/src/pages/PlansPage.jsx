@@ -60,20 +60,18 @@ export default function PlansPage() {
         <div className="pp-hero-grid" aria-hidden="true" />
         <div className="pp-shell">
           <h1>Plans &amp; pricing</h1>
-          <p className="pp-lead">
-            Start on Free today. Pro and Team are coming — we have not locked prices or the exact feature packs yet.
-          </p>
-          <p className="pp-note">{PLAN_NOTE}</p>
+          <p className="pp-lead">{PLAN_NOTE}</p>
         </div>
       </section>
 
       <section className="pp-shell pp-cards">
         {PLANS.map((p) => {
           const mine = signedIn && p.id === current
+          const proPriced = p.id === 'pro'
           return (
-            <article key={p.id} className={`pp-card${p.available ? ' live' : ''}${mine ? ' mine' : ''}`}>
+            <article key={p.id} className={`pp-card${p.available ? ' live' : ''}${mine ? ' mine' : ''}${proPriced ? ' live' : ''}`}>
               <div className="pp-badge">
-                {mine ? 'Your plan' : p.available ? 'Available now' : 'Coming soon'}
+                {mine ? 'Your plan' : p.available ? 'Available now' : 'Checkout coming soon'}
               </div>
               <h2>{p.name}</h2>
               <p className="pp-price">{p.price}</p>
@@ -90,20 +88,26 @@ export default function PlansPage() {
                   {signedIn ? 'Manage in Settings' : p.cta}
                 </a>
               ) : (
-                <span className="pp-btn ghost block">Coming soon</span>
+                <span className="pp-btn ghost block">{p.cta}</span>
               )}
               <ul>
-                {p.features.map((f) => {
-                  const live = p.available || f.startsWith('Everything in')
-                  return (
-                    <li key={f} className={live ? '' : 'dim'}>
-                      <span className={live ? 'pp-yes' : 'pp-no'}>{live ? '✓' : '○'}</span>
-                      {f}
-                      {!live && <em className="pp-soon">planned</em>}
-                    </li>
-                  )
-                })}
+                {p.features.map((f) => (
+                  <li key={f}>
+                    <span className="pp-yes">✓</span>
+                    {f}
+                  </li>
+                ))}
               </ul>
+              {!!p.limitations?.length && (
+                <ul className="pp-limits">
+                  {p.limitations.map((f) => (
+                    <li key={f} className="dim">
+                      <span className="pp-no">–</span>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </article>
           )
         })}
@@ -111,7 +115,7 @@ export default function PlansPage() {
 
       <section className="pp-shell pp-compare-wrap">
         <h2>Compare at a glance</h2>
-        <p className="pp-compare-lead">A draft map of Free vs what we expect in Pro and Team. Subject to change.</p>
+        <p className="pp-compare-lead">Free vs Pro — what you get today on Free, and what Pro unlocks when checkout goes live.</p>
         <div className="pp-compare">
           <table>
             <thead>
@@ -119,7 +123,6 @@ export default function PlansPage() {
                 <th>Feature</th>
                 <th>Free</th>
                 <th>Pro</th>
-                <th>Team</th>
               </tr>
             </thead>
             <tbody>

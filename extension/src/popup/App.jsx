@@ -79,7 +79,7 @@ export default function App() {
             {stats && (
               <div className="stats">
                 <div><b>{stats.total}</b><span>Tracked</span></div>
-                <div className="accent"><b>{stats.opened}</b><span>Opens detected</span></div>
+                <div className="accent"><b>{stats.opened}</b><span>Opens</span></div>
                 <div><b>{stats.openRate}%</b><span>Open rate</span></div>
                 <div><b>{stats.totalClicks ?? 0}</b><span>Link clicks</span></div>
               </div>
@@ -87,13 +87,22 @@ export default function App() {
 
             <div className="section">Latest activity</div>
             <ul className="activity">
-              {overview && overview.activity.length === 0 && <li className="empty">No opens detected yet.</li>}
+              {overview && overview.activity.length === 0 && (
+                <li className="empty">No opens yet — send a tracked email to see activity here.</li>
+              )}
               {overview?.activity.slice(0, 5).map((a) => (
                 <li key={a.id}>
                   <span className="avatar">{(a.recipientName || a.recipient || '?').replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase() || '?'}</span>
                   <div className="grow">
                     <div className="line"><OpenLine item={a} /></div>
-                    <div className="sub">{a.subject || '(no subject)'} · {timeAgo(a.lastOpenedAt)}{a.openCount > 1 ? ` · ${a.openCount} opens` : ''}{a.clickCount > 0 ? ` · ${a.clickCount} click${a.clickCount > 1 ? 's' : ''}` : ''}</div>
+                    <div className="sub">{a.subject || '(no subject)'}</div>
+                    <div className="meta-row">
+                      <span className="time">{timeAgo(a.lastOpenedAt)}</span>
+                      {a.openCount > 1 && <span className="chip">{a.openCount} opens</span>}
+                      {a.clickCount > 0 && (
+                        <span className="chip click">{a.clickCount} click{a.clickCount > 1 ? 's' : ''}</span>
+                      )}
+                    </div>
                   </div>
                 </li>
               ))}
@@ -113,7 +122,7 @@ export default function App() {
         )}
 
         <p className="note">
-          “Open detected” means the email’s tracking image was requested. It is an approximate signal, not proof that a person read the email: images can be blocked, cached or preloaded by mail clients and scanners. MailPulse never adds a promotional signature to your emails.
+          Opens are approximate — based on the tracking image loading. MailPulse never adds a signature to your emails.
         </p>
       </div>
     </div>

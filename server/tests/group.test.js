@@ -334,10 +334,10 @@ describe('group send, normal mode (looks like one normal email)', () => {
     const pixels = msgs.map((m) => /\/track\/([A-Za-z0-9_-]+)\.gif/.exec(decodeSend({ body: JSON.stringify({ raw: Buffer.from(m.raw).toString('base64url') }) }).html)[1])
     expect(new Set(pixels).size).toBe(3)
 
-    // Sent folder: the 3 SMTP copies are deleted, one clean copy (all recipients, Bcc, no pixel) is kept.
+    // Sent tidy-up runs after the HTTP response (so Send stays snappy) — wait for it.
+    await vi.waitFor(() => expect(api.inserted).toHaveLength(1))
     expect(api.query).toContain('in:sent rfc822msgid:mailpulse.')
     expect(api.deleted.sort()).toEqual(['aa0', 'aa1', 'aa2'])
-    expect(api.inserted).toHaveLength(1)
     const kept = api.inserted[0]
     expect(kept.labelIds).toEqual(['SENT'])
     expect(header(kept.raw, 'Bcc')).toBe('"Amit" <amit@example.com>')
@@ -346,8 +346,10 @@ describe('group send, normal mode (looks like one normal email)', () => {
     expect(keptHtml).not.toContain('/track/')
     expect(keptHtml).toContain('href="https://example.com/deck"')
 
-    const rows = await Tracking.find({ groupId: res.body.groupId }).lean()
-    expect(rows.every((r) => r.gmailLink === `https://mail.google.com/mail/u/0/#inbox/${kept.id}`)).toBe(true)
+    await vi.waitFor(async () => {
+      const rows = await Tracking.find({ groupId: res.body.groupId }).lean()
+      expect(rows.every((r) => r.gmailLink === `https://mail.google.com/mail/u/0/#inbox/${kept.id}`)).toBe(true)
+    })
   })
 
   it('a refused recipient keeps no record; the others are tracked', async () => {

@@ -129,17 +129,21 @@ async function sendNormal({ g, accessToken, body, recipients, prepared, links })
     results = messages.map(() => ({ ok: false, error: err.message }))
   }
 
-  let sentId = ''
+  // Return SMTP outcome immediately. Sent-folder tidy-up can take seconds — run it after the
+  // HTTP response so the extension does not freeze on Send (see sendGroup).
+  let tidy = Promise.resolve('')
   if (results.some((r) => r.ok)) {
     try {
       const raw = buildMime({ ...headers, bcc: list('BCC'), html: cleanCopy(body.html, links.map((l) => l.original)) })
-      sentId = await keepOneSentCopy(accessToken, headers.messageId, raw)
+      tidy = keepOneSentCopy(accessToken, headers.messageId, raw).catch((err) => {
+        console.error('Group send: Sent folder clean-up failed:', err.message)
+        return ''
+      })
     } catch (err) {
-      // Delivery already happened: only the Sent folder tidy-up failed (several copies stay in Sent).
       console.error('Group send: Sent folder clean-up failed:', err.message)
     }
   }
-  return results.map((r) => ({ ...r, id: sentId }))
+  return { delivery: results.map((r) => ({ ...r, id: '' })), tidy }
 }
 
 /** "split" mode: one Gmail API copy per recipient; each copy lists only that recipient. */
@@ -225,10 +229,15 @@ export async function sendGroup(req, res) {
   }
 
   const mode = g.mode === 'normal' ? 'normal' : 'split' // older connections were gmail.send only
-  const delivery =
-    mode === 'normal'
-      ? await sendNormal({ g, accessToken, body, recipients, prepared, links })
-      : await sendSplit({ accessToken, body, prepared })
+  let delivery
+  let tidy = Promise.resolve('')
+  if (mode === 'normal') {
+    const out = await sendNormal({ g, accessToken, body, recipients, prepared, links })
+    delivery = out.delivery
+    tidy = out.tidy
+  } else {
+    delivery = await sendSplit({ accessToken, body, prepared })
+  }
 
   const results = await Promise.all(
     prepared.map(async ({ r, tracking }, i) => {
@@ -254,7 +263,20 @@ export async function sendGroup(req, res) {
     return res.status(502).json({ code: 'GMAIL_SEND_FAILED', error: failed[0]?.error || 'Gmail did not accept the email', failed })
   }
   if (failed.length) await EmailGroup.updateOne({ _id: group._id }, { $set: { recipientCount: sent.length } })
+  // Reply as soon as copies are accepted. Patch Gmail deep-links after Sent tidy-up finishes.
   res.status(201).json({ groupId: String(group._id), mode, sent, failed })
+  if (mode === 'normal' && body.gmailBase) {
+    void tidy.then(async (sentId) => {
+      const id = /^[0-9a-f]{10,32}$/i.test(sentId || '') ? sentId.toLowerCase() : ''
+      if (!id) return
+      await Tracking.updateMany(
+        { groupId: group._id, userId: req.user.id },
+        { $set: { gmailMessageId: id, gmailLink: `${body.gmailBase}#inbox/${id}` } },
+      )
+    })
+  } else {
+    void tidy
+  }
 }
 
 /** One group email: every recipient with their own open status, first opener first. Owner only. */
