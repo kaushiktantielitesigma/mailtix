@@ -35,7 +35,7 @@ export async function gmailStatus(req, res) {
 
 /**
  * "Give permission": returns the Google consent URL for a signed-in user who did not allow Gmail sending at sign-in.
- * The state is a short-lived signed token bound to this MailPulse user and the page to return to.
+ * The state is a short-lived signed token bound to this Mailtix user and the page to return to.
  */
 export async function gmailConnect(req, res) {
   if (!gmailConfigured()) return res.status(501).json({ error: 'Group tracking is not configured on this server', code: 'GMAIL_NOT_CONFIGURED' })

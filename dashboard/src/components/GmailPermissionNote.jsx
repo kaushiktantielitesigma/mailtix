@@ -23,7 +23,7 @@ const RESULT = {
   denied: { tone: 'bad', text: 'Google permission was not given.' },
   scope: { tone: 'bad', text: 'Please tick "Send email on your behalf" on the Google screen.' },
   expired: { tone: 'bad', text: 'The permission link expired. Try again.' },
-  account: { tone: 'bad', text: 'Your MailPulse session changed. Sign in and try again.' },
+  account: { tone: 'bad', text: 'Your Mailtix session changed. Sign in and try again.' },
   failed: { tone: 'bad', text: 'Google did not finish. Try again.' },
 }
 
@@ -69,7 +69,7 @@ export default function GmailPermissionNote({ reason }) {
       <PermissionIcon reason={reason} />
       <div>
         <b>Tracked as one email</b>
-        {PERMISSION_HINT[reason]} Allow MailPulse to send email as you, and the next group emails will show who opened.
+        {PERMISSION_HINT[reason]} Allow Mailtix to send email as you, and the next group emails will show who opened.
         {error && <div className="error" style={{ margin: '8px 0 0' }}>{error}</div>}
       </div>
       <button type="button" className="btn" disabled={busy} onClick={give}>

@@ -39,7 +39,7 @@ const FALLBACK_CODES = new Set([
 const ask = (message) =>
   new Promise((resolve, reject) => {
     chrome.runtime.sendMessage(message, (res) => {
-      if (chrome.runtime.lastError) return reject(new Error('MailPulse extension was reloaded. Refresh Gmail.'))
+      if (chrome.runtime.lastError) return reject(new Error('Mailtix extension was reloaded. Refresh Gmail.'))
       resolve(res)
     })
   })
@@ -104,11 +104,11 @@ function fallbackHint(code) {
   if (fallbackHintShown) return
   fallbackHintShown = true
   const why = {
-    GMAIL_NOT_CONNECTED: 'Gmail permission was not given. Open this email in the MailPulse dashboard to allow it.',
-    GMAIL_NOT_CONFIGURED: 'Per-recipient tracking is not set up on the MailPulse server.',
+    GMAIL_NOT_CONNECTED: 'Gmail permission was not given. Open this email in the Mailtix dashboard to allow it.',
+    GMAIL_NOT_CONFIGURED: 'Per-recipient tracking is not set up on the Mailtix server.',
     GMAIL_ACCOUNT_MISMATCH: 'Gmail permission was given for a different Gmail account.',
   }[code]
-  if (why) pageToast(`MailPulse tracked this email as a whole. ${why}`)
+  if (why) pageToast(`Mailtix tracked this email as a whole. ${why}`)
 }
 
 /**
@@ -120,18 +120,18 @@ function fallbackHint(code) {
 async function sendAsGroup(root, { body, subject }) {
   const recipients = readRecipients(root)
   const fromEmail = readFromEmail(root)
-  console.info('[MailPulse] group check', { recipients, fromEmail, subject })
+  console.info('[Mailtix] group check', { recipients, fromEmail, subject })
   const find = (sel) => findInCompose(root, sel)
   const blocker = groupBlocker({ root, body, subject, recipients, find }) || (fromEmail ? null : 'sender account not found')
   if (blocker) {
-    console.info(`[MailPulse] sent as one tracked email (not per recipient): ${blocker}`)
+    console.info(`[Mailtix] sent as one tracked email (not per recipient): ${blocker}`)
     // Silent fallback — no under-Send / toast noise; dashboard shows tracking limits.
     return { sent: false }
   }
 
   const skipped = activeGroupSkip()
   if (skipped) {
-    console.info('[MailPulse] group send skipped (cached):', skipped)
+    console.info('[Mailtix] group send skipped (cached):', skipped)
     return { sent: false, groupFallback: PERMISSION_FALLBACK[skipped] }
   }
 
@@ -141,7 +141,7 @@ async function sendAsGroup(root, { body, subject }) {
   const res = await ask({ type: 'SEND_GROUP', payload })
 
   if (!res?.ok) {
-    console.info('[MailPulse] group send not used:', res?.code, res?.error)
+    console.info('[Mailtix] group send not used:', res?.code, res?.error)
     if (FALLBACK_CODES.has(res?.code) || res?.status === 413) {
       rememberGroupSkip(res?.code)
       // Permission / Free fallbacks: send normally with no compose messaging (dashboard shows the note).
@@ -153,7 +153,7 @@ async function sendAsGroup(root, { body, subject }) {
     }
     if (res?.code === 'NETWORK') {
       // The request may or may not have reached Gmail: never resend automatically.
-      throw new Error('Could not reach the MailPulse server, so it is unknown whether the copies were sent. Check your Sent folder before sending again.')
+      throw new Error('Could not reach the Mailtix server, so it is unknown whether the copies were sent. Check your Sent folder before sending again.')
     }
     throw new Error(res?.error || 'Group send failed.')
   }
@@ -182,7 +182,7 @@ async function sendAsGroup(root, { body, subject }) {
 
 /** Single tracked email (also the fallback for group emails): one pixel, then Gmail's own Send. */
 async function sendTracked(sendBtn, { body, subject, recipient }, groupFallback) {
-  // Link click tracking: swap the web links for MailPulse redirect URLs (links stay visually unchanged).
+  // Link click tracking: swap the web links for Mailtix redirect URLs (links stay visually unchanged).
   linkifyText(body) // Gmail would link typed/pasted addresses after Send anyway; doing it now lets us track them
   const links = collectLinks(body, API_BASE_URL)
   const { pixelUrl, linkUrls } = await requestTracking(recipient, subject, links, groupFallback)
@@ -201,7 +201,7 @@ function intercept(root, sendBtn, event) {
   const compose = readCompose(root)
 
   if (state.groupSent) {
-    // Copies already went out through MailPulse: sending the draft too would deliver it twice.
+    // Copies already went out through Mailtix: sending the draft too would deliver it twice.
     event.preventDefault()
     event.stopImmediatePropagation()
     showBanner(root, 'Already sent to every recipient. Discard this draft.', 'info')
@@ -238,7 +238,7 @@ function intercept(root, sendBtn, event) {
       // No fake success: tell the user, and let them decide.
       showBanner(
         root,
-        `MailPulse could not track this email: ${err.message} Click Send again to send it WITHOUT tracking, or untick MailPulse.`,
+        `Mailtix could not track this email: ${err.message} Click Send again to send it WITHOUT tracking, or untick Mailtix.`,
       )
     }
   })()

@@ -1,4 +1,4 @@
-/* Onboarding / auth pages — MailPulse blue theme */
+/* Onboarding / auth pages — Mailtix blue theme */
 
 .mk-page {
   min-height: 100vh;
@@ -31,9 +31,7 @@
   text-decoration: none;
   cursor: pointer;
 }
-.brand-link .brand-logo { border-radius: 8px; }
-.brand-link .mp-logo-mark { width: 30px; height: 30px; }
-.brand-link .mp-logo-word { font-size: 1.15rem; }
+.brand-link .brand-logo-icon { border-radius: 8px; }
 
 .auth-top-link {
   border: 0;

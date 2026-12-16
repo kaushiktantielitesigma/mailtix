@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { deleteTracking, fetchEvents, fetchGroup, fetchOne, getAuth } from '../services/api.js'
+import { deleteTracking, fetchEvents, fetchGroup, fetchOne } from '../services/api.js'
 import { navigate } from '../router.js'
 import StatusBadge from '../components/StatusBadge.jsx'
 import GroupRecipients from '../components/GroupRecipients.jsx'
 import GmailPermissionNote from '../components/GmailPermissionNote.jsx'
-import { isProPlan } from '../plan.js'
+import { useIsPro } from '../plan.js'
 import { displayName, fmtDateTime, gmailOpenUrl, sortRecipients, timeAgo } from '../utils.js'
 
 function UpgradeCard({ title, body }) {
@@ -27,7 +27,7 @@ export default function EmailDetail({ id, from, onUnauthorized }) {
   const [error, setError] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [loading, setLoading] = useState(true)
-  const pro = isProPlan(getAuth()?.plan)
+  const pro = useIsPro()
 
   const backTo = from && from.startsWith('/') ? from : '/email-tracking'
 

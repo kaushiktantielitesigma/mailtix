@@ -1,5 +1,5 @@
 {
-  "name": "mailpulse-server",
+  "name": "mailtix-server",
   "version": "1.0.0",
   "private": true,
   "type": "module",

@@ -43,9 +43,9 @@ button { font-family: inherit; }
 .brand-logo-icon.brand-logo-sm { width: 22px; height: 22px; border-radius: 6px; }
 .brand-logo-icon.brand-logo-md { width: 30px; height: 30px; border-radius: 8px; }
 .brand-logo-icon.brand-logo-lg { width: 44px; height: 44px; border-radius: 12px; }
-.brand-logo-full.brand-logo-sm { height: 30px; width: auto; max-width: 150px; }
-.brand-logo-full.brand-logo-md { height: 38px; width: auto; max-width: 180px; }
-.brand-logo-full.brand-logo-lg { height: 52px; width: auto; max-width: 240px; }
+.brand-logo-full.brand-logo-sm { height: 32px; width: auto; max-width: 168px; }
+.brand-logo-full.brand-logo-md { height: 40px; width: auto; max-width: 210px; }
+.brand-logo-full.brand-logo-lg { height: 56px; width: auto; max-width: 280px; }
 .brand-sidebar-logo { max-width: 100%; }
 .brand { background: transparent; }
 .sidebar .brand {
@@ -54,51 +54,7 @@ button { font-family: inherit; }
   display: flex;
   align-items: center;
 }
-.auth-logo-full { height: auto; }
-
-/* Composed wordmark logo */
-.mp-logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  background: transparent !important;
-  line-height: 1;
-  user-select: none;
-}
-.mp-logo-mark {
-  display: block;
-  object-fit: contain;
-  flex: none;
-  border-radius: 8px;
-  background: transparent;
-}
-.mp-logo-word {
-  position: relative;
-  display: inline-flex;
-  align-items: baseline;
-  font-family: 'Google Sans', 'Segoe UI', system-ui, sans-serif;
-  font-weight: 750;
-  letter-spacing: -0.035em;
-  padding-bottom: 7px;
-}
-.mp-mail { color: #0b1f3a; }
-.mp-pulse { color: #f97316; }
-.mp-logo-dark .mp-mail { color: #ffffff; }
-.mp-logo-dark .mp-pulse { color: #fb923c; }
-.mp-swoosh {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100%;
-  height: 7px;
-  overflow: visible;
-}
-.mp-logo-sm { gap: 8px; }
-.mp-logo-sm .mp-logo-mark { width: 28px; height: 28px; border-radius: 7px; }
-.mp-logo-md .mp-logo-mark { width: 34px; height: 34px; border-radius: 8px; }
-.mp-logo-lg .mp-logo-mark { width: 44px; height: 44px; border-radius: 11px; }
-.sidebar .mp-logo { max-width: 100%; }
+.auth-logo-full { max-width: 260px; }
 .sidebar nav { display: flex; flex-direction: column; gap: 4px; }
 .sidebar nav a { display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: transparent; color: #a8c0e8; padding: 10px 12px; border-radius: 10px; font-size: 14px; cursor: pointer; }
 .sidebar nav a:hover { background: rgba(255, 255, 255, .06); }
@@ -346,10 +302,24 @@ td.empty { text-align: center; color: var(--muted); padding: 34px; }
   border-radius: 50%;
   background: var(--brand2);
 }
-.link-gate-hero .btn {
-  min-width: 200px;
-  padding: 11px 18px;
-  margin-bottom: 12px;
+.link-gate-hero .btn.upgrade {
+  width: 100%;
+  max-width: 320px;
+  min-width: 0;
+  justify-content: center;
+  margin: 0 0 14px;
+  padding: 13px 20px;
+  border-radius: 12px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 8px 20px rgba(26, 86, 219, 0.28);
+}
+.link-gate-hero .btn.upgrade:hover {
+  filter: none;
+  background: #1648c0;
 }
 .link-gate-note { max-width: 32ch; line-height: 1.4; }
 @media (max-width: 900px) {

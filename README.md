@@ -1,7 +1,7 @@
-# MailPulse
+# Mailtix
 
 Gmail email **open detection** MVP: React + Chrome MV3 extension, React dashboard, Node/Express API, MongoDB.
-Implements `MailPulse_Cursor_Implementation_Brief.md`.
+Implements `Mailtix_Cursor_Implementation_Brief.md`.
 
 ```
 extension/   Chrome MV3 extension (Vite + @crxjs, React popup, Gmail content scripts)
@@ -70,9 +70,9 @@ that gave it (the last two show a ⚠ in the dashboard).
 ## Features
 
 **Inside Gmail**
-- Per-email **MailPulse switch** next to *Send* (on/off for that email; default configurable).
+- Per-email **Mailtix switch** next to *Send* (on/off for that email; default configurable).
 - **✓ / ✓✓ marks** in the Gmail message list: ✓ = tracked, ✓✓ (green) = open detected (hover for open count / last open).
-- **Floating MailPulse button** (bottom-left, Shadow-DOM isolated React widget): stats, latest activity, "Open dashboard", and a toast when a new open arrives while Gmail is open. Can be hidden from the widget or the popup.
+- **Floating Mailtix button** (bottom-left, Shadow-DOM isolated React widget): stats, latest activity, "Open dashboard", and a toast when a new open arrives while Gmail is open. Can be hidden from the widget or the popup.
 - **Desktop notifications** (+ toolbar badge) when an open is detected and Gmail is not the focused tab.
 - No promotional signature is ever added to your emails.
 
@@ -80,14 +80,14 @@ that gave it (the last two show a ⚠ in the dashboard).
 - Stat cards (tracked, opens, open rate, not opened), search, status filter, sort (newest / recently opened), pagination.
 - Click an email for details: first/last open, open signals, **timeline**, delete record.
 - **Latest activity** feed and a **Contacts** page (per-recipient emails sent, opens, last contacted, last open).
-- **Link click tracking** (a "Pro" feature in the plan, free for everyone during early access): when you send, every web link in the email is replaced by a MailPulse redirect (`/l/<token>`). A click is recorded and the recipient is sent on to the original page. Shown in Latest activity (**Clicks** tab), Email tracking (**Clicked emails** tab + Clicks column), the email drawer (links with click counts), My performance (click-through rate, clicks per day, most clicked links), the Gmail widget and Chrome notifications ("have a link clicked" option).
+- **Link click tracking** (a "Pro" feature in the plan, free for everyone during early access): when you send, every web link in the email is replaced by a Mailtix redirect (`/l/<token>`). A click is recorded and the recipient is sent on to the original page. Shown in Latest activity (**Clicks** tab), Email tracking (**Clicked emails** tab + Clicks column), the email drawer (links with click counts), My performance (click-through rate, clicks per day, most clicked links), the Gmail widget and Chrome notifications ("have a link clicked" option).
 - **Latest activity**, **Email tracking** and **My performance** have their own URLs (`/latest-activity[/opens|/clicks]`, `/email-tracking[/opened|/unopened|/clicked]`, `/my-performance`). In production, serve `index.html` for all these paths (SPA fallback).
 - Multi-recipient emails: with Gmail connected (see *Per-recipient group tracking*), each recipient gets their own copy and record, so the UI says "Yash opened your email" and the email drawer lists every recipient with status, first/last open and count. Without it, one pixel cannot tell *who* opened, so the UI says "Your email to X +N was opened".
 
 ## Using it
 
 1. Click the extension icon -> register / sign in.
-2. In Gmail compose, a **MailPulse** checkbox appears next to *Send* (on/off per email).
+2. In Gmail compose, a **Mailtix** checkbox appears next to *Send* (on/off per email).
 3. Send. Open <http://localhost:5173> -> status is `Sent`, becomes `Open detected` when the pixel is requested.
 
 **Recipients need a public HTTPS URL for the pixel.** With `USE_TUNNEL=true` (default in the local
@@ -102,7 +102,7 @@ For production set `API_BASE_URL=https://your-api` and `USE_TUNNEL=false`.
 - **The tracked link host must stay reachable.** Rewritten links point at `API_BASE_URL` (the Cloudflare tunnel in dev). If the tunnel/server is down or the URL changes, recipients of *old* emails get a "link no longer available" page instead of the destination. Use a stable, permanent HTTPS domain in production before using link tracking for real mail.
 - Clicks store only a timestamp and the link (no IP, no device). A click also marks the email as read, even if the image was blocked, but it is not added to the open count.
 - Clicks are approximate: corporate scanners and link-preview bots often click links automatically. Clicks within a few seconds of sending, and duplicate hits on the same link within 3 seconds, are ignored. With several recipients we cannot tell who clicked.
-- Recipients see the MailPulse URL when hovering a link (the visible link text is unchanged). Turn the per-email MailPulse switch off to send an email without any tracking.
+- Recipients see the Mailtix URL when hovering a link (the visible link text is unchanged). Turn the per-email Mailtix switch off to send an email without any tracking.
 
 ## Production notes
 

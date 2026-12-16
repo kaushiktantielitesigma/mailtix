@@ -111,9 +111,6 @@
   letter-spacing: -0.02em;
 }
 .pp-logo-full { background: transparent !important; }
-.pp-brand .mp-logo { gap: 9px; }
-.pp-brand .mp-logo-mark { width: 36px; height: 36px; }
-.pp-brand .mp-logo-word { font-size: 1.25rem; }
 .pp-nav nav {
   display: flex;
   align-items: center;
@@ -207,10 +204,11 @@
 .pp-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
+  gap: 28px;
   padding: 28px 0 12px;
   align-items: stretch;
-  max-width: 880px;
+  width: min(100%, 1040px);
+  max-width: 1040px;
   margin: 0 auto;
 }
 .pp-limits {

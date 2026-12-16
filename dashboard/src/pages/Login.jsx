@@ -32,7 +32,7 @@ export default function Login() {
 
           <div className="auth-footer-links">
             <button type="button" className="auth-link" onClick={() => navigate('/getting-started')}>
-              New to MailPulse? Get started
+              New to Mailtix? Get started
             </button>
             <button type="button" className="auth-link subtle" onClick={() => navigate('/')}>
               ← Back to home

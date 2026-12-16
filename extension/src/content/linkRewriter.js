@@ -1,5 +1,5 @@
 // Link click tracking, compose side: find the web links in the message body before sending and point
-// them at MailPulse redirect URLs returned by the server. Pure DOM/string code (no chrome.* calls) so it
+// them at Mailtix redirect URLs returned by the server. Pure DOM/string code (no chrome.* calls) so it
 // can be unit tested.
 
 export const ORIGINAL_ATTR = 'data-mailpulse-original'
@@ -24,7 +24,7 @@ export function normalizeUrl(raw) {
 }
 
 // A web address typed or pasted as plain text ("https://a.com/x", "www.a.com"). Gmail only turns these into
-// links on its servers after Send, so MailPulse links them first (same result) to be able to track them.
+// links on its servers after Send, so Mailtix links them first (same result) to be able to track them.
 const TEXT_URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi
 const TRAILING_PUNCT_RE = /[.,;:!?'")\]}]+$/
 
@@ -88,7 +88,7 @@ const anchorsOf = (body) => [...(body?.querySelectorAll?.('a[href]') ?? [])]
 
 /**
  * Links to track in this message: [{ url, label }], unique by URL, capped. Links that already go through
- * MailPulse (`apiBase`/l/…) or were rewritten before are skipped.
+ * Mailtix (`apiBase`/l/…) or were rewritten before are skipped.
  */
 export function collectLinks(body, apiBase = '') {
   const found = new Map()

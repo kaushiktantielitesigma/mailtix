@@ -50,7 +50,7 @@ async function tokenRequest(params) {
     const revoked = json.error === 'invalid_grant'
     throw new GmailError(
       revoked ? 'GMAIL_NOT_CONNECTED' : 'GMAIL_TOKEN_FAILED',
-      revoked ? 'Gmail permission was removed. Give it again from the MailPulse dashboard.' : 'Could not get a Gmail token',
+      revoked ? 'Gmail permission was removed. Give it again from the Mailtix dashboard.' : 'Could not get a Gmail token',
       revoked ? 409 : 502,
     )
   }

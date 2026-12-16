@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
-import { fetchFeed, fetchInsights, fetchStats, fetchTracking, getAuth } from '../services/api.js'
+import { fetchFeed, fetchInsights, fetchStats, fetchTracking } from '../services/api.js'
 import { usePolling } from '../hooks.js'
 import { navigate } from '../router.js'
 import Avatar from '../components/Avatar.jsx'
-import { isProPlan } from '../plan.js'
+import { useIsPro } from '../plan.js'
 import { dayLabel, displayName, emailDetailPath, fmtTime, recipientInfo, timeAgo } from '../utils.js'
 
 const POLL_MS = 15_000
@@ -49,7 +49,7 @@ function FreeGate() {
 }
 
 export default function LinkTracking({ onUnauthorized }) {
-  const pro = isProPlan(getAuth()?.plan)
+  const pro = useIsPro()
   const [clicks, setClicks] = useState([])
   const [emails, setEmails] = useState([])
   const [topLinks, setTopLinks] = useState([])
@@ -123,7 +123,7 @@ export default function LinkTracking({ onUnauthorized }) {
           <h3 className="link-section-title">Recent clicks</h3>
           {loading && <div className="empty small">Loading…</div>}
           {!loading && clicks.length === 0 && (
-            <div className="empty big">No link clicks yet. Send an email with a link and MailPulse on.</div>
+            <div className="empty big">No link clicks yet. Send an email with a link and Mailtix on.</div>
           )}
           {groups.map((g) => (
             <section key={g.label}>

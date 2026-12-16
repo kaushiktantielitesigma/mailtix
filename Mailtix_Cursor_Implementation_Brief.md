@@ -1,11 +1,11 @@
-# MailPulse --- Cursor Implementation Brief
+# Mailtix --- Cursor Implementation Brief
 
 **Goal:** Build a Gmail email-open tracking MVP using React, Chrome
 Extension Manifest V3, Node.js, Express, and MongoDB.
 
 **Core requirement:** The sender's extension automatically inserts a
 unique invisible tracking pixel into the outgoing email's HTML body
-before Gmail sends it. The recipient does not need MailPulse or any
+before Gmail sends it. The recipient does not need Mailtix or any
 extension. When the recipient's email client loads the pixel, the
 backend records an open signal against that exact email.
 
@@ -14,7 +14,7 @@ backend records an open signal against that exact email.
 
 ## 1. Expected user flow
 
-1.  Sender signs in to MailPulse extension.
+1.  Sender signs in to Mailtix extension.
 2.  Sender composes an email in Gmail and enables tracking.
 3.  Before Gmail sends, the extension asks the backend to create a
     tracking record and obtain a unique token.
@@ -88,7 +88,7 @@ Recipient Gmail access.
 Sender Gmail compose
        |
        v
-MailPulse Chrome extension
+Mailtix Chrome extension
        | POST /api/tracking (authenticated)
        v
 Express API ----------------------> MongoDB
@@ -425,7 +425,7 @@ until it has been tested.
 
 ### Extension auth
 
--   Associate extension with the signed-in MailPulse user.
+-   Associate extension with the signed-in Mailtix user.
 -   Store auth data using appropriate Chrome extension storage.
 -   Never include server secrets in extension code.
 -   Use HTTPS.
@@ -503,7 +503,7 @@ anti-spam laws.
 6.  Confirm only that email changes to `Open detected`.
 7.  Send a second email and verify its status remains `Sent` until its
     own pixel is requested.
-8.  Repeat with no MailPulse extension installed in recipient browser.
+8.  Repeat with no Mailtix extension installed in recipient browser.
 
 ## 13. Implementation phases
 
@@ -599,7 +599,7 @@ mailbox.
 
 **Sending creates a `Sent` record. A matching tracking-pixel request may
 change that exact record to `Open detected`. The recipient does not need
-MailPulse installed. The sender's extension automatically inserts the
+Mailtix installed. The sender's extension automatically inserts the
 pixel into the outgoing email HTML before sending. This is an
 approximate open signal, not proof of a human reading or clicking the
 email.**

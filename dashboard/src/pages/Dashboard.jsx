@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { navigate, useLocation } from '../router.js'
-import { fetchFeed, getAuth } from '../services/api.js'
+import { fetchFeed } from '../services/api.js'
+import { usePlan } from '../plan.js'
 import { usePolling } from '../hooks.js'
 import { getSeenAt, markSeen } from '../seen.js'
 import LatestActivity from './LatestActivity.jsx'
@@ -83,11 +84,12 @@ export default function Dashboard({ email, onLogout }) {
     if (!route) navigate(DEFAULT_PATH, { replace: true })
   }, [route, pathname])
 
-  // Unseen opens -> sidebar badge + "(3) MailPulse" in the browser tab title
+  // Unseen opens -> sidebar badge + "(3) Mailtix" in the browser tab title
   const [opens, setOpens] = useState([])
   const [seenAt, setSeenAt] = useState(getSeenAt)
   const [ui, setUi] = useState(getUiPrefs)
   const [confirming, setConfirming] = useState(false)
+  const plan = usePlan()
 
   useEffect(() => {
     const sync = () => setUi(getUiPrefs())
@@ -121,8 +123,8 @@ export default function Dashboard({ email, onLogout }) {
   }, [onActivity, unreadCount])
 
   useEffect(() => {
-    document.title = unreadCount > 0 ? `(${unreadCount >= 50 ? '50+' : unreadCount}) MailPulse` : 'MailPulse'
-    return () => { document.title = 'MailPulse' }
+    document.title = unreadCount > 0 ? `(${unreadCount >= 50 ? '50+' : unreadCount}) Mailtix` : 'Mailtix'
+    return () => { document.title = 'Mailtix' }
   }, [unreadCount])
 
   if (!route) return null
@@ -194,7 +196,7 @@ export default function Dashboard({ email, onLogout }) {
               title="Your current plan — open Settings"
               onClick={go('/settings/plan')}
             >
-              {(getAuth()?.plan || 'free') === 'free' ? 'Free' : getAuth()?.plan}
+              {plan === 'free' ? 'Free' : plan}
             </a>
           </div>
         </header>
@@ -210,7 +212,7 @@ export default function Dashboard({ email, onLogout }) {
       {confirming && (
         <div className="scrim" onClick={() => setConfirming(false)}>
           <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="signout-title" onClick={(e) => e.stopPropagation()}>
-            <h3 id="signout-title">Sign out of MailPulse?</h3>
+            <h3 id="signout-title">Sign out of Mailtix?</h3>
             <p>This browser and the extension will both be signed out. You can sign in again at any time.</p>
             <div className="dialog-actions">
               <button type="button" className="btn ghost" onClick={() => setConfirming(false)}>Cancel</button>

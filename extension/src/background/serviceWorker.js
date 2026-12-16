@@ -2,7 +2,7 @@ import { DASHBOARD_URL, createTracking, getOverview, markSenderView, saveGmailLi
 import { getPrefs } from '../shared/notifPrefs.js'
 
 const POLL_ALARM = 'mailpulse-poll'
-const ICON = 'mailpulse-logo-128.png'
+const ICON = 'extension_icon.png'
 const HOUR = 3_600_000
 // Wait for sender-view suppress before firing "first open" (Gmail loads the pixel as soon as Sent is opened).
 const FIRST_OPEN_CONFIRM_MS = 5_000
@@ -132,7 +132,7 @@ function showNotif(kind, item, notOpenedHours) {
         ? item.firstOpenedAt || item.lastOpenedAt
         : item.lastOpenedAt
   const notifAt = new Date()
-  console.log('[MailPulse notif]', {
+  console.log('[Mailtix notif]', {
     kind,
     subject: item.subject,
     recipient: item.recipient,
@@ -194,7 +194,7 @@ function scheduleFirstOpenNotif(item) {
       // Being somewhere else in Sent must not block or delay a real recipient open.
       const check = await senderViewCheck(trackingId)
       if (check.matches) {
-        console.info('[MailPulse] skip first-open notif — sender viewing this email', trackingId)
+        console.info('[Mailtix] skip first-open notif — sender viewing this email', trackingId)
         await markSenderView(trackingId, { closing: false }).catch(() => {})
         cancelFirstOpenNotif(trackingId)
         cache = { at: 0, data: null }
@@ -206,7 +206,7 @@ function scheduleFirstOpenNotif(item) {
       if (!fresh || fresh.openCount < 1) return // suppressed as sender_view
       const again = await senderViewCheck(trackingId)
       if (again.matches) {
-        console.info('[MailPulse] skip first-open notif after recheck — sender viewing this email', trackingId)
+        console.info('[Mailtix] skip first-open notif after recheck — sender viewing this email', trackingId)
         await markSenderView(trackingId, { closing: false }).catch(() => {})
         return
       }
@@ -219,7 +219,7 @@ function scheduleFirstOpenNotif(item) {
       showNotif('first', fresh)
       notifyGmailTabs()
     } catch (err) {
-      console.warn('[MailPulse] first-open confirm failed:', err?.message)
+      console.warn('[Mailtix] first-open confirm failed:', err?.message)
     }
   }, FIRST_OPEN_CONFIRM_MS)
   pendingFirstOpen.set(trackingId, timer)
@@ -239,7 +239,7 @@ async function checkForNewOpens() {
   try {
     data = await fetchOverview({ force: true })
   } catch (err) {
-    console.warn('[MailPulse] open check failed:', err?.message)
+    console.warn('[Mailtix] open check failed:', err?.message)
     chrome.action.setBadgeText({ text: '' })
     return
   }

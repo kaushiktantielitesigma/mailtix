@@ -3,6 +3,7 @@ import { fetchBillingStatus, getAuth, startProCheckout } from '../services/api.j
 import { navigate } from '../router.js'
 import BrandLogo from '../components/BrandLogo.jsx'
 import { BILLING, COMPARE, PLAN_NOTE, PLANS, proPriceFor } from '../planData.js'
+import { usePlan } from '../plan.js'
 
 const START = '/getting-started'
 const DASH = '/latest-activity'
@@ -23,7 +24,7 @@ function go(path) {
 
 export default function PlansPage() {
   const auth = getAuth()
-  const current = (auth?.plan || 'free').toLowerCase()
+  const current = usePlan()
   const signedIn = !!auth?.token
   const [billing, setBilling] = useState('yearly')
   const [whopOn, setWhopOn] = useState(false)
@@ -32,7 +33,7 @@ export default function PlansPage() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    document.title = 'Plans & pricing — MailPulse'
+    document.title = 'Plans & pricing — Mailtix'
     fetchBillingStatus()
       .then((s) => {
         setWhopOn(!!s.configured)
@@ -41,7 +42,7 @@ export default function PlansPage() {
         else if (s.periods?.length) setBilling(s.periods[0])
       })
       .catch(() => setWhopOn(false))
-    return () => { document.title = 'MailPulse' }
+    return () => { document.title = 'Mailtix' }
   }, [])
 
   const checkout = async () => {
@@ -223,7 +224,7 @@ export default function PlansPage() {
 
       <footer className="pp-foot">
         <div className="pp-shell pp-foot-inner">
-          <span>© {new Date().getFullYear()} MailPulse</span>
+          <span>© {new Date().getFullYear()} Mailtix</span>
           <a href={signedIn ? DASH : '/'} onClick={go(signedIn ? DASH : '/')}>
             {signedIn ? 'Dashboard' : 'Home'}
           </a>

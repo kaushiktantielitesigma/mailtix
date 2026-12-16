@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { deleteTracking, fetchGroup, fetchStats, fetchTracking, getAuth, markSenderView } from '../services/api.js'
+import { deleteTracking, fetchGroup, fetchStats, fetchTracking, markSenderView } from '../services/api.js'
 import { useDebounced, usePolling } from '../hooks.js'
 import { navigate, useLocation } from '../router.js'
 import Avatar from '../components/Avatar.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { PermissionIcon } from '../components/GmailPermissionNote.jsx'
-import { isProPlan } from '../plan.js'
+import { useIsPro } from '../plan.js'
 import { collapseGroupEmails, displayName, downloadCsv, emailDetailPath, fmtDateTime, gmailOpenUrl, mergeGroupIntoRow, plusOthers, recipientInfo, timeAgo } from '../utils.js'
 
 const POLL_MS = 20_000
@@ -47,7 +47,7 @@ const SEGMENTS = { '': '', opened: 'opened', unopened: 'sent' }
 const pathFor = (status) => (status === 'opened' ? '/email-tracking/opened' : status === 'sent' ? '/email-tracking/unopened' : '/email-tracking')
 
 export default function EmailTracking({ tab = '', onUnauthorized }) {
-  const pro = isProPlan(getAuth()?.plan)
+  const pro = useIsPro()
   const status = SEGMENTS[tab] ?? ''
   const [stats, setStats] = useState(null)
   const [data, setData] = useState({ items: [], page: 1, totalPages: 1, total: 0 })
@@ -121,7 +121,7 @@ export default function EmailTracking({ tab = '', onUnauthorized }) {
         totalPages = r.totalPages
         p += 1
       } while (p <= totalPages && p <= 50)
-      downloadCsv(`mailpulse-${TABS.find((t) => t[0] === status)[2]}-${new Date().toISOString().slice(0, 10)}.csv`, [
+      downloadCsv(`mailtix-${TABS.find((t) => t[0] === status)[2]}-${new Date().toISOString().slice(0, 10)}.csv`, [
         ['Recipient', 'Subject', 'Status', 'Sent at', 'First open detected', 'Last open detected', 'Open signals', 'Link clicks', 'Last click'],
         ...rows.map((t) => [
           t.recipient,
@@ -236,7 +236,7 @@ export default function EmailTracking({ tab = '', onUnauthorized }) {
                       ? 'No opened emails yet.'
                       : status === 'sent'
                         ? 'Every tracked email has been opened 🎉'
-                        : 'No tracked emails yet. Send one from Gmail with the MailPulse extension.'}
+                        : 'No tracked emails yet. Send one from Gmail with the Mailtix extension.'}
                 </td></tr>
               )}
               {rows.map((t) => {

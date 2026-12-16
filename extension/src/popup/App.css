@@ -26,6 +26,11 @@ h1 {
   letter-spacing: -0.02em;
   font-weight: 700;
 }
+.brand-lockup {
+  height: 32px;
+  width: auto;
+  display: block;
+}
 .logo-img {
   width: 26px !important;
   height: 26px !important;

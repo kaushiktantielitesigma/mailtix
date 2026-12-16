@@ -181,10 +181,10 @@ export default function Widget() {
   return (
     <div className="root">
       {open && (
-        <div className="panel" role="dialog" aria-label="MailPulse">
+        <div className="panel" role="dialog" aria-label="Mailtix">
           <div className="head">
             <div className="title">
-              <Logo width={26} /> MailPulse
+              <Logo width={26} /> Mailtix
               <span className={`dot ${error && !signedOut ? 'off' : ''}`} title={error ? 'Cannot reach server' : 'Connected'} />
             </div>
             <button className="btn" onClick={() => window.open(DASHBOARD_URL, '_blank')}>Dashboard</button>
@@ -193,7 +193,7 @@ export default function Widget() {
 
           <div className="panel-body">
             {signedOut && (
-              <div className="msg warn">Sign in from the MailPulse toolbar icon to start tracking.</div>
+              <div className="msg warn">Sign in from the Mailtix toolbar icon to start tracking.</div>
             )}
             {error && !signedOut && <div className="msg err">{error}</div>}
 
@@ -305,7 +305,7 @@ export default function Widget() {
 
       {toastEl}
 
-      <button className="launcher" onClick={toggleOpen} aria-label="MailPulse activity">
+      <button className="launcher" onClick={toggleOpen} aria-label="Mailtix activity">
         <Logo width={34} rounded={false} />
         {unseen > 0 && !open && <span className="badge">{unseen > 9 ? '9+' : unseen}</span>}
       </button>

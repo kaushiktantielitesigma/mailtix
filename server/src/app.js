@@ -8,6 +8,7 @@ import pixelRoutes from './routes/pixel.routes.js'
 import clickRoutes from './routes/click.routes.js'
 import gmailRoutes from './routes/gmail.routes.js'
 import billingRoutes from './routes/billing.routes.js'
+import subscribeRoutes from './routes/subscribe.routes.js'
 import { whopWebhook } from './controllers/billing.controller.js'
 import { errorHandler, notFound } from './middleware/error.js'
 
@@ -50,6 +51,7 @@ export function createApp() {
   app.use('/api/tracking', trackingRoutes)
   app.use('/api/gmail', gmailRoutes)
   app.use('/api/billing', billingRoutes)
+  app.use('/api/subscribe', subscribeRoutes)
 
   app.get('/health', (_req, res) => res.json({ ok: true }))
 

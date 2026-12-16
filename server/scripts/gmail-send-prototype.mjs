@@ -85,7 +85,7 @@ async function auth() {
     server.on('request', (req, res) => {
       const q = new URL(req.url, redirectUri).searchParams
       if (!q.get('code') && !q.get('error')) return res.end()
-      res.end('MailPulse prototype: you can close this tab.')
+      res.end('Mailtix prototype: you can close this tab.')
       server.close()
       if (q.get('state') !== state) return reject(new Error('state mismatch'))
       if (q.get('error')) return reject(new Error(q.get('error')))
@@ -161,7 +161,7 @@ export function buildMime({ to, subject, html, inReplyTo }) {
 }
 
 const SAMPLE_HTML = `<div dir="ltr">Hi,<br><br>
-This is a <b>MailPulse group tracking prototype</b>. Formatting check:
+This is a <b>Mailtix group tracking prototype</b>. Formatting check:
 <ul><li><i>italic</i>, <u>underline</u>, <span style="color:#1a73e8">blue text</span></li>
 <li>A link: <a href="https://example.com">example.com</a></li></ul>
 <table style="border-collapse:collapse"><tr><td style="border:1px solid #ccc;padding:4px">cell 1</td>
@@ -176,7 +176,7 @@ async function send(args) {
   need(recipients.length, 'give at least one of --to --cc --bcc')
   need(recipients.length <= MAX_RECIPIENTS, `max ${MAX_RECIPIENTS} recipients`)
 
-  const subject = args.subject || `MailPulse prototype ${new Date().toLocaleString()}`
+  const subject = args.subject || `Mailtix prototype ${new Date().toLocaleString()}`
   const baseHtml = args.html ? readFileSync(args.html, 'utf8') : SAMPLE_HTML
   const pixelBase = args['pixel-base']?.replace(/\/+$/, '')
 

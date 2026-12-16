@@ -4,8 +4,7 @@ import { usePolling } from '../hooks.js'
 import { navigate, useLocation } from '../router.js'
 import { getSeenAt } from '../seen.js'
 import Avatar from '../components/Avatar.jsx'
-import { getAuth } from '../services/api.js'
-import { isProPlan } from '../plan.js'
+import { useIsPro } from '../plan.js'
 import { collapseGroupSent, dayLabel, displayName, emailDetailPath, fmtTime, plusOthers, recipientInfo, timeAgo } from '../utils.js'
 
 const TABS = [['all', 'All'], ['opens', 'Opens']]
@@ -150,7 +149,7 @@ function Feed({ type, since, onUnauthorized, onSelect, pro }) {
         <div className="empty big">
           {type === 'opens'
             ? 'No opens detected yet. When someone opens a tracked email, it shows up here.'
-            : 'No activity yet. Send an email from Gmail with the MailPulse extension.'}
+            : 'No activity yet. Send an email from Gmail with the Mailtix extension.'}
         </div>
       )}
       {groups.map((g) => (
@@ -174,7 +173,7 @@ export default function LatestActivity({ tab, onUnauthorized }) {
   const [since] = useState(getSeenAt)
   const { pathname } = useLocation()
   const from = tab === 'all' ? '/latest-activity' : `/latest-activity/${tab}`
-  const pro = isProPlan(getAuth()?.plan)
+  const pro = useIsPro()
 
   return (
     <div className="card">

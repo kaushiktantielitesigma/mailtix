@@ -119,9 +119,9 @@ export function verifyWhopWebhook(rawBody, headers) {
   if (!Number.isFinite(age) || age > 300) throw Object.assign(new Error('Webhook timestamp out of range'), { status: 400 })
 
   const expected = crypto.createHmac('sha256', secret).update(`${id}.${ts}.${rawBody}`).digest('base64')
+  // Header is "v1,<base64>" (space-separated if there is more than one). Do not split on the comma.
   const candidates = String(sigHeader)
     .split(' ')
-    .flatMap((part) => part.split(','))
     .map((s) => s.trim())
     .filter((s) => s.startsWith('v1,'))
     .map((s) => s.slice(3))

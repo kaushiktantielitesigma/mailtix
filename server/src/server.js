@@ -13,7 +13,7 @@ try {
 }
 
 createApp().listen(config.port, async () => {
-  console.log(`MailPulse API on http://localhost:${config.port}`)
+  console.log(`Mailtix API on http://localhost:${config.port}`)
 
   if (config.useTunnel) {
     try {

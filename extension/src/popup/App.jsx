@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DASHBOARD_URL, clearAuth, getAuth, getOverview } from '../shared/api.js'
 import { timeAgo } from '../shared/format.js'
-import Logo from '../shared/Logo.jsx'
+import Logo, { extensionAsset } from '../shared/Logo.jsx'
 import OpenLine from '../shared/OpenLine.jsx'
 
 const ONBOARDING_URL = `${DASHBOARD_URL}/getting-started?source=extension`
@@ -54,8 +54,7 @@ export default function App() {
     <div className="app">
       <div className="top">
         <h1>
-          <Logo width={32} className="logo-img" />
-          MailPulse
+          <img src={extensionAsset('logo.png')} alt="Mailtix" className="brand-lockup" />
         </h1>
         {auth && (
           <button className="btn small" onClick={() => openTab(DASHBOARD_URL)}>
@@ -69,7 +68,7 @@ export default function App() {
           <div className="signin-card">
             <Logo width={48} />
             <b>Sign in required</b>
-            <p className="muted">MailPulse is installed, but you need to connect Gmail to start tracking your emails.</p>
+            <p className="muted">Mailtix is installed, but you need to connect Gmail to start tracking your emails.</p>
             <button className="btn black" onClick={() => openTab(ONBOARDING_URL)}>Connect Gmail</button>
           </div>
         ) : (
@@ -112,7 +111,7 @@ export default function App() {
               <label className="row">Track new emails by default
                 <span className="switch"><input type="checkbox" checked={settings.trackByDefault} onChange={(e) => setSetting('trackByDefault', e.target.checked)} /><span className="slider" /></span>
               </label>
-              <label className="row">Show MailPulse button in Gmail
+              <label className="row">Show Mailtix button in Gmail
                 <span className="switch"><input type="checkbox" checked={settings.showWidget} onChange={(e) => setSetting('showWidget', e.target.checked)} /><span className="slider" /></span>
               </label>
             </div>
@@ -122,7 +121,7 @@ export default function App() {
         )}
 
         <p className="note">
-          Opens are approximate — based on the tracking image loading. MailPulse never adds a signature to your emails.
+          Opens are approximate — based on the tracking image loading. Mailtix never adds a signature to your emails.
         </p>
       </div>
     </div>

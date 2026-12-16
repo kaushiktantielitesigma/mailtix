@@ -1,5 +1,5 @@
 // Finds Gmail compose windows (popup, full-screen and inline reply) and adds a
-// per-compose "MailPulse tracking" toggle next to the Send button.
+// per-compose "Mailtix tracking" toggle next to the Send button.
 // Gmail's DOM changes over time: all selectors live here so they are easy to adjust.
 
 import { CHECK, CHECK_SHIFT } from '../shared/mark.js'
@@ -263,7 +263,7 @@ function decorate(sendBtn) {
 
   const label = document.createElement('label')
   label.className = TOGGLE_CLASS
-  label.title = 'MailPulse: detect when this email is opened (approximate). Click to turn on/off for this email.'
+  label.title = 'Mailtix: detect when this email is opened (approximate). Click to turn on/off for this email.'
   injectToggleStyles()
   const input = document.createElement('input')
   input.type = 'checkbox'
@@ -275,7 +275,7 @@ function decorate(sendBtn) {
     `<svg width="18" height="10" viewBox="0 0 21 11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${CHECK}"/><path d="${CHECK}" transform="translate(${CHECK_SHIFT} 0)"/></svg>`
   const text = document.createElement('span')
   text.className = 'mp-text'
-  text.textContent = 'MailPulse'
+  text.textContent = 'Mailtix'
   const track = document.createElement('span')
   track.className = 'mp-track'
   label.append(input, icon, text, track)

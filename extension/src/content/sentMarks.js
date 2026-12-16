@@ -64,14 +64,14 @@ function describe(email) {
   const clicks = clicksText(email) ? ` · ${clicksText(email)}` : ''
   if (email.groupId) {
     const own = email.openCount > 0 ? `${nameOf(email)} opened (${email.openCount}×, last ${timeAgo(email.lastOpenedAt)})` : `${nameOf(email)}: no open yet`
-    return `MailPulse: ${own}${clicks} · ${groupLine(email)}`
+    return `Mailtix: ${own}${clicks} · ${groupLine(email)}`
   }
   if (email.openCount > 0) {
     const times = email.openCount > 1 ? `${email.openCount} opens` : '1 open'
-    return `MailPulse: open detected · ${times}${clicks} · last ${timeAgo(email.lastOpenedAt)} (approximate)`
+    return `Mailtix: open detected · ${times}${clicks} · last ${timeAgo(email.lastOpenedAt)} (approximate)`
   }
-  if (email.clickCount > 0) return `MailPulse: link clicked${clicks} (approximate)`
-  return 'MailPulse: tracked · no open detected yet'
+  if (email.clickCount > 0) return `Mailtix: link clicked${clicks} (approximate)`
+  return 'Mailtix: tracked · no open detected yet'
 }
 
 function decorateRows() {

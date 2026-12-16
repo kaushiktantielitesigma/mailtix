@@ -65,7 +65,7 @@ export default function GettingStarted() {
 
         {extensionFound === false && (
           <div className="msg warn" style={{ maxWidth: 440 }}>
-            The MailPulse extension was not detected on this page. You can still create your account now; install or reload the extension, then it will sign in automatically.
+            The Mailtix extension was not detected on this page. You can still create your account now; install or reload the extension, then it will sign in automatically.
           </div>
         )}
 
@@ -76,7 +76,7 @@ export default function GettingStarted() {
               <b>Permissions we need</b>
               <p>
                 Your email address, and permission to send email as you. Sending is used only for emails with several
-                recipients, so you can see <b>which</b> person opened. MailPulse never reads your inbox. You can untick
+                recipients, so you can see <b>which</b> person opened. Mailtix never reads your inbox. You can untick
                 it on the Google screen: everything else still works.
               </p>
             </div>

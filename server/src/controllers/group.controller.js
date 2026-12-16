@@ -190,7 +190,7 @@ export async function sendGroup(req, res) {
       }
       return fail(res, err.status, err.code, err.message)
     }
-    return fail(res, 409, 'GMAIL_NOT_CONNECTED', 'Gmail permission is no longer valid. Give it again from the MailPulse dashboard')
+    return fail(res, 409, 'GMAIL_NOT_CONNECTED', 'Gmail permission is no longer valid. Give it again from the Mailtix dashboard')
   }
 
   const now = new Date()

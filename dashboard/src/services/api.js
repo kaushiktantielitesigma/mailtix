@@ -8,7 +8,10 @@ export const getAuth = () => {
     return null
   }
 }
-export const setAuth = (a) => localStorage.setItem(KEY, JSON.stringify(a))
+export const setAuth = (a) => {
+  localStorage.setItem(KEY, JSON.stringify(a))
+  window.dispatchEvent(new Event('mailpulse-auth'))
+}
 export const clearAuth = () => localStorage.removeItem(KEY)
 
 async function request(path, { method = 'GET', body, token } = {}) {
@@ -24,7 +27,7 @@ async function request(path, { method = 'GET', body, token } = {}) {
       body: body ? JSON.stringify(body) : undefined,
     })
   } catch {
-    throw Object.assign(new Error('Cannot reach the MailPulse server'), { network: true })
+    throw Object.assign(new Error('Cannot reach the Mailtix server'), { network: true })
   }
   if (res.status === 204) return null
   const data = await res.json().catch(() => ({}))
@@ -101,6 +104,9 @@ export async function refreshSession() {
   setAuth(next)
   return next
 }
+
+/** Footer “Stay in the loop”. Saves the address for product updates. */
+export const subscribeNewsletter = (email) => request('/api/subscribe', { method: 'POST', body: { email } })
 
 /** Whop Pro checkout: { configured, periods } */
 export const fetchBillingStatus = () => request('/api/billing/status')

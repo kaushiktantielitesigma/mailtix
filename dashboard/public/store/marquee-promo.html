@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Mailtix marquee promo</title>
+  <style>
+    html, body { margin: 0; width: 1400px; height: 560px; overflow: hidden; background: #0b1f3a; }
+    .tile {
+      box-sizing: border-box;
+      width: 1400px;
+      height: 560px;
+      padding: 64px 80px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 48px;
+      font-family: "Segoe UI", sans-serif;
+      color: #fff;
+      background:
+        radial-gradient(700px 360px at 85% 20%, rgba(26, 86, 219, 0.45), transparent 60%),
+        #0b1f3a;
+    }
+    .copy { max-width: 760px; }
+    img { height: 52px; width: auto; }
+    h1 { margin: 28px 0 0; font-size: 64px; line-height: 1.05; letter-spacing: -0.035em; font-weight: 750; }
+    p { margin: 18px 0 0; color: #c5d2e8; font-size: 24px; line-height: 1.4; }
+    .cards { display: flex; flex-direction: column; gap: 16px; width: 360px; }
+    .card {
+      background: #fff;
+      color: #0b1f3a;
+      border-radius: 16px;
+      padding: 16px 18px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .card span { display: block; margin-top: 4px; color: #64748b; font-size: 14px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="tile">
+    <div class="copy">
+      <img src="/logo/logo-on-dark.png" alt="Mailtix" />
+      <h1>Know when your Gmail emails are opened.</h1>
+      <p>Seen ticks, open counts, and real-time alerts — right inside Gmail.</p>
+    </div>
+    <div class="cards">
+      <div class="card">Seen ticks<span>Tracked, then opened, in the Gmail list</span></div>
+      <div class="card">Open counts<span>Who opened, and how many times</span></div>
+      <div class="card">Real-time alerts<span>A notification when an email is opened</span></div>
+    </div>
+  </div>
+</body>
+</html>

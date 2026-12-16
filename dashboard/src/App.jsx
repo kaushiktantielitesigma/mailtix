@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { clearAuth, getAuth } from './services/api.js'
+import { clearAuth, getAuth, refreshSession } from './services/api.js'
 import { sendAuthToExtension, sendLogoutToExtension } from './services/extensionBridge.js'
 import { navigate, useLocation } from './router.js'
 import Login from './pages/Login.jsx'
@@ -20,6 +20,27 @@ export default function App() {
   useEffect(() => {
     if (auth?.token) sendAuthToExtension(auth)
   }, [auth])
+
+  // Pick up a Pro upgrade from Whop even if the webhook landed after the last page load.
+  useEffect(() => {
+    if (!auth?.token) return undefined
+    let gone = false
+    const sync = () => {
+      refreshSession()
+        .then((next) => {
+          if (gone || !next) return
+          setAuth((cur) => (cur?.plan === next.plan && cur?.email === next.email ? cur : next))
+        })
+        .catch(() => {})
+    }
+    sync()
+    const onVis = () => { if (document.visibilityState === 'visible') sync() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      gone = true
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [auth?.token])
 
   // Public unknown paths → landing; signed-in /login → app home
   useEffect(() => {
