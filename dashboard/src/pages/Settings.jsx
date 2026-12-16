@@ -77,6 +77,18 @@ function NoteCard({ title, line, tone = 'open' }) {
   )
 }
 
+/** Same card as the open alert: name, count, first open, timeline. */
+function OpenAlertCard() {
+  return (
+    <span className="gp-open">
+      <b>Amit Desai opened your email.</b>
+      <span>Opened 2 times.</span>
+      <span>First open 4 minutes after you sent it.</span>
+      <em>See the timeline</em>
+    </span>
+  )
+}
+
 export default function Settings({ tab = 'gmail' }) {
   const [ui, setUi] = useState(getUiPrefs)
   const [ext, setExt] = useState(null)
@@ -235,7 +247,7 @@ export default function Settings({ tab = 'gmail' }) {
             disabled={locked}
             dim={dim(on('showGmailToast'))}
             onChange={(v) => saveExt({ showGmailToast: v })}
-            preview={<NoteCard title="Open detected" line="alex may have opened “Proposal”" />}
+            preview={<OpenAlertCard />}
           />
         </section>
       )}
@@ -252,7 +264,7 @@ export default function Settings({ tab = 'gmail' }) {
             disabled={locked}
             dim={!!ext && !ext.notifPrefs.firstOpen}
             onChange={(v) => setPref('firstOpen', v)}
-            preview={<NoteCard title="Open detected" line="alex may have opened “Proposal”" />}
+            preview={<OpenAlertCard />}
           />
           <AppearRow
             label="Not opened yet"
