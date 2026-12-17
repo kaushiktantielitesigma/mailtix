@@ -25,6 +25,7 @@ import {
 import { smtpTransport } from '../services/smtp.service.js'
 import { EMPTY_GMAIL_SEND } from '../services/gmailGrant.service.js'
 import { toDto } from './tracking.controller.js'
+import { isProPlan } from '../services/plan.service.js'
 
 // The extension sends ONE html template. Placeholders are swapped per recipient on the server, so every
 // copy carries its own pixel and its own link tokens.
@@ -172,7 +173,7 @@ export async function sendGroup(req, res) {
   if (recipients.length < 2) return fail(res, 400, 'NOT_A_GROUP', 'A group email needs at least two different recipients')
 
   if (!gmailConfigured()) return fail(res, 501, 'GMAIL_NOT_CONFIGURED', 'Group tracking is not configured on this server')
-  const user = await User.findById(req.user.id).select('gmailSend').lean()
+  const user = await User.findById(req.user.id).select('gmailSend plan').lean()
   const g = user?.gmailSend
   if (!g?.email || !g?.refreshTokenEnc) return fail(res, 409, 'GMAIL_NOT_CONNECTED', 'Gmail permission was not given, so each recipient cannot be tracked')
   if (g.email !== body.fromEmail) {
@@ -196,7 +197,8 @@ export async function sendGroup(req, res) {
   const now = new Date()
   const group = await EmailGroup.create({ userId: req.user.id, subject: body.subject, sentAt: now, recipientCount: recipients.length })
 
-  // Valid links get a redirect token per recipient; anything else keeps its original URL.
+  // Valid links get a redirect token per recipient on Pro. Free keeps the original URL and records no click.
+  const trackLinks = isProPlan(user?.plan)
   const links = body.links.map((l) => ({ url: normalizeLinkUrl(l.url), original: l.url, label: String(l.label ?? '').trim().slice(0, 200) }))
 
   const prepared = []
@@ -216,7 +218,7 @@ export async function sendGroup(req, res) {
     const targets = []
     const linkDocs = []
     for (const l of links) {
-      if (!l.url) {
+      if (!l.url || !trackLinks) {
         targets.push(l.original)
         continue
       }

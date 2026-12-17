@@ -20,7 +20,11 @@ let mongod
 let app
 const saved = {}
 
-const signup = async (email) => (await request(app).post('/api/auth/register').send({ email, password: 'password123' })).body.token
+const signup = async (email, plan = 'pro') => {
+  const token = (await request(app).post('/api/auth/register').send({ email, password: 'password123' })).body.token
+  if (plan) await User.updateOne({ email }, { $set: { plan } })
+  return token
+}
 const authed = (jwt, req) => req.set('Authorization', `Bearer ${jwt}`)
 
 const TEMPLATE = `<div>Hi team, see <a href="${linkPlaceholder(0)}">the deck</a> and <a href="${linkPlaceholder(1)}">notes</a>.</div><img src="${PIXEL_PLACEHOLDER}">`
@@ -430,6 +434,19 @@ describe('group send, split mode', () => {
     expect(feed.body.items.map((i) => i.recipientName)).toEqual(['Yash', 'Priya', 'Yash'])
     const ov = await authed(jwt, request(app).get('/api/tracking/overview'))
     expect(ov.body.activity.map((a) => a.recipientName).sort()).toEqual(['Priya', 'Yash'])
+  })
+
+  it('a free account keeps the real link and does not record a click', async () => {
+    const jwt = await signup('owner@example.com', 'free')
+    await connectGmail(jwt)
+    const { sends } = mockGoogle()
+    const res = await sendGroup(jwt)
+    expect(res.status).toBe(201)
+    for (const s of sends) {
+      expect(s.html).toContain('href="https://example.com/deck"')
+      expect(s.html).not.toMatch(/\/l\//)
+    }
+    expect(await Link.countDocuments({})).toBe(0)
   })
 
   it('a link click is counted only for the recipient who clicked, per link, with times', async () => {

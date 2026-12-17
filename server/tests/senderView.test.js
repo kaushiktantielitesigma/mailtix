@@ -72,6 +72,20 @@ describe('sender reading their own sent email', () => {
     expect(await OpenEvent.countDocuments({})).toBe(0)
   })
 
+  it('leaving the sent thread undoes an open that was already counted', async () => {
+    const jwt = await signup('owner@example.com')
+    const rec = await sentEmail(jwt)
+
+    await pixel(rec.trackingToken)
+    expect((await Tracking.findById(rec.trackingId).lean()).openCount).toBe(1)
+
+    expect((await senderView(jwt, rec.trackingId, { closing: true })).status).toBe(204)
+    const t = await Tracking.findById(rec.trackingId).lean()
+    expect(t.openCount).toBe(0)
+    expect(t.status).toBe('sent')
+    expect(t.firstOpenedAt).toBeNull()
+  })
+
   it('a real recipient open after the sender left the thread is counted', async () => {
     const jwt = await signup('owner@example.com')
     const rec = await sentEmail(jwt)

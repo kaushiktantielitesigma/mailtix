@@ -1,11 +1,22 @@
 import Link from '../models/Link.js'
 import Tracking from '../models/Tracking.js'
 import ClickEvent from '../models/ClickEvent.js'
+import User from '../models/User.js'
 import { config } from '../config/env.js'
 import { TOKEN_FORMAT, hashTrackingToken } from '../services/token.service.js'
+import { isProPlan } from '../services/plan.service.js'
 
 // Repeated hits on the same link this close together are one human click (double-click, scanner + person).
 const DUPLICATE_WINDOW_MS = 3000
+
+function senderActed(tracking, now) {
+  const at = now.getTime()
+  const from = tracking.senderViewFrom ? new Date(tracking.senderViewFrom).getTime() : 0
+  const until = tracking.senderViewUntil ? new Date(tracking.senderViewUntil).getTime() : 0
+  if (from && until && at >= from && at <= until) return true
+  const clickUntil = tracking.senderClickUntil ? new Date(tracking.senderClickUntil).getTime() : 0
+  return !!clickUntil && at <= clickUntil
+}
 
 const GONE_HTML =
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -44,10 +55,17 @@ export async function clickRedirect(req, res) {
 async function recordClick(link) {
   const now = new Date()
   if (link.lastClickedAt && now - link.lastClickedAt < DUPLICATE_WINDOW_MS) return
-  const tracking = await Tracking.findById(link.trackingId).select('_id sentAt').lean()
+  const tracking = await Tracking.findById(link.trackingId)
+    .select('_id userId sentAt senderViewFrom senderViewUntil senderClickUntil')
+    .lean()
   if (!tracking) return
   // Mail clients / scanners fetch links right after sending; ignore that burst.
   if (now - tracking.sentAt < config.ignoreClicksWithinSeconds * 1000) return
+  // The sender opened this message in Gmail and clicked the link themselves.
+  if (senderActed(tracking, now)) return
+  // Free plan: the link still opens, but the click is not stored and no notification is sent.
+  const owner = await User.findById(tracking.userId).select('plan').lean()
+  if (!isProPlan(owner?.plan)) return
 
   await ClickEvent.create({ linkId: link._id, trackingId: tracking._id, occurredAt: now })
   await Link.updateOne({ _id: link._id }, { $inc: { clickCount: 1 }, $set: { lastClickedAt: now } })

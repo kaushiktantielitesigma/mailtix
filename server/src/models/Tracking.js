@@ -25,6 +25,8 @@ const trackingSchema = new mongoose.Schema(
     // are Gmail loading the image for the sender, not the recipient: they are ignored (not counted, no alert).
     senderViewFrom: { type: Date, default: null },
     senderViewUntil: { type: Date, default: null },
+    // Set when the sender clicks a tracked link in their own sent mail. Clicks until this time are theirs.
+    senderClickUntil: { type: Date, default: null },
     // Group tracking: one Tracking per recipient of a group email, all sharing groupId.
     // Absent on single-recipient and older records, which keep working unchanged.
     groupId: { type: mongoose.Schema.Types.ObjectId, ref: 'EmailGroup', default: null },

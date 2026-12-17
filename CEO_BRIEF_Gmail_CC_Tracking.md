@@ -2,7 +2,7 @@
 
 **For:** CEO acknowledgment  
 **Product:** Mailtix – Email Tracker for Gmail  
-**Question this note answers:** What is the full flow, **why we use Google’s send permission**, why that permission is required for Cc / multiple recipients, is it free in production, why we cannot do this any other way, and **how the code is structured and how a send actually runs**.
+**Question this note answers:** What is the full flow, **why we use Google’s send permission**, why that permission is required for Cc / multiple recipients, is it free in production, **what the customer plans cost and which features each plan includes**, why we cannot do this any other way, and **how the code is structured and how a send actually runs**.
 
 Please treat the last section as the decision to acknowledge.
 
@@ -173,20 +173,44 @@ Default mode uses the scope `https://mail.google.com/`. Google classifies that a
 
 Also our own production costs, separate from Google: a server, MongoDB, a stable `https://` domain for pixels and links, and the Chrome Web Store developer account. Pixels must stay on a permanent HTTPS URL. A free dev tunnel changes address on restart and then old emails stop tracking.
 
-### 7.3 Is Mailtix free for the customer?
+### 7.3 Customer plans, prices, and what each plan includes
 
-**Basic tracking is planned as free. Per-person Cc tracking is planned as paid. That paywall is not enforced yet.**
+There are **two plans**. Prices are set in one place (`dashboard/src/planData.js`) and the same numbers are shown on the landing page, the plans page, onboarding, and Settings → Plan. Amounts are USD.
 
-| | Free (live today) | Pro (priced, checkout not live) |
+**How the Pro price is set**
+
+The list price is **$4.99 per month**. Longer periods are a discount against paying that every month. They are not a different product.
+
+| Billing | What the customer pays | Compared with paying monthly | Saving |
+| --- | --- | --- | --- |
+| Monthly | **$4.99** / month | $4.99 × 1 = $4.99 | — |
+| 6 months | **$24.99** every 6 months | $4.99 × 6 = $29.94 | about 17% ($4.95 off) |
+| Yearly | **$49** / year | $4.99 × 12 = $59.88 | about 18% ($10.88 off) |
+
+Free does not have a monthly or yearly price. It is **$0 forever**, and no card is required.
+
+**Features, plan by plan**
+
+Free answers “was it opened or not.” Pro adds who, how many times, which links, and which person in a group.
+
+| Feature | Free — $0 forever | Pro — $4.99/mo, $24.99/6 mo, or $49/yr |
 | --- | --- | --- |
-| Price | $0 | $4.99 / month, $24.99 / 6 months, $49 / year |
-| Opened or not opened | Yes | Yes |
-| Seen ticks and a first-open alert | Yes | Yes |
-| Who opened, open counts, timeline | No | Yes |
-| Link clicks | No | Yes |
-| Per-recipient opens on a group / Cc send | Listed as **not included** | Listed as included, and only if they granted Gmail send |
+| Open detection (opened / not opened) | Yes | Yes |
+| ✓ / ✓✓ marks in Gmail | Yes | Yes |
+| Dashboard, activity feed, and contacts | Yes | Yes |
+| First-open notifications | Yes | Yes |
+| Per-email tracking switch | Yes | Yes |
+| Group emails tracked as a whole | Yes | Yes |
+| Who opened each email | No | Yes |
+| Open counts and full timeline | No | Yes |
+| Link click tracking and click insights | No | Yes |
+| Per-recipient group / Cc opens | No | Yes, and only if they granted Gmail send |
+| All notification types | No | Yes |
+| CSV export | No | Yes |
 
-Today the server still accepts a group send for any connected user. The pricing page says Pro, but **Start for free** is the only plan the API will save, and Whop checkout is empty until the payment links are set. Before launch, either turn on the Pro check around the Google send path, or knowingly give per-person Cc tracking to free users. Those are different businesses. This note does not pick one.
+**What is actually live today**
+
+The prices and the feature lists above are what the product shows. **Pro checkout is not switched on.** Whop payment links are empty, so the API will only save the Free plan. The server still accepts a group send for any connected user, even though the plan copy says per-person Cc tracking is Pro. Before launch, either turn on the Pro check around the Google send path, or knowingly give per-person Cc tracking to free users. Those are different businesses. This note does not pick one.
 
 ---
 
@@ -389,6 +413,6 @@ Single-recipient mail skips the right-hand send. The image is inserted, Gmail’
 4. **The Google path is the way we send one private copy per person from the user’s real Gmail address**, with the real To/Cc list visible, and one item left in Sent.
 5. **Our own mail server cannot replace Google** without breaking From-address trust and spam checks.
 6. **Google does not bill us per Cc copy.** Public launch of the default (full Gmail) permission needs Google verification and a yearly paid security assessment. Test users can be used before that.
-7. **Customer pricing is a separate decision.** The product copy says per-person Cc tracking is Pro. The running server does not charge for it yet, and Pro checkout is not turned on.
+7. **Customer plans are Free and Pro.** Free is $0 forever (opened / not opened, ticks, first-open alert, group as a whole). Pro is $4.99/month, $24.99 every 6 months (about 17% off), or $49/year (about 18% off), and adds who opened, counts, timeline, link clicks, and per-person Cc opens. The running server does not charge for Pro yet, and Pro checkout is not turned on. Full lists are in section 7.3.
 
 Acknowledgment means we accept this design for Cc tracking, including the Google send permission in point 1, and the production cost in point 6 before we offer it to the public.

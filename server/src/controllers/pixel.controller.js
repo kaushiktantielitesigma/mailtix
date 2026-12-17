@@ -29,7 +29,7 @@ export async function pixel(req, res) {
     if (!TOKEN_FORMAT.test(token)) return res.status(200).end(PIXEL)
 
     const tracking = await Tracking.findOne({ trackingTokenHash: hashTrackingToken(token) })
-      .select('_id sentAt senderViewFrom senderViewUntil')
+      .select('_id sentAt senderViewFrom senderViewUntil senderClickUntil')
       .lean()
 
     // Unknown token -> same response, nothing revealed.
@@ -41,6 +41,7 @@ export async function pixel(req, res) {
         sentAt: tracking.sentAt,
         senderViewFrom: tracking.senderViewFrom,
         senderViewUntil: tracking.senderViewUntil,
+        senderClickUntil: tracking.senderClickUntil,
         userAgent,
         ignoreOpensWithinSeconds: config.ignoreOpensWithinSeconds,
         ignoreProxyOpensWithinSeconds: config.ignoreProxyOpensWithinSeconds,

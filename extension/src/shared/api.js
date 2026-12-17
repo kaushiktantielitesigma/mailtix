@@ -83,6 +83,17 @@ export async function saveGmailLink(trackingId, { base, messageId }) {
   })
 }
 
+/** The owner clicked a tracked link in their own sent mail. That click must not count as the recipient. */
+export async function reportSenderClick(token) {
+  const auth = await getAuth()
+  if (!auth?.token || !token) throw Object.assign(new Error('Not signed in.'), { code: 'NOT_SIGNED_IN' })
+  return request('/api/tracking/sender-click', {
+    method: 'POST',
+    body: { token },
+    token: auth.token,
+  })
+}
+
 /** The owner is reading (heartbeat) or has left (closing) their own sent email; the server ignores pixel loads meanwhile. */
 export async function markSenderView(trackingId, { closing = false } = {}) {
   const auth = await getAuth()

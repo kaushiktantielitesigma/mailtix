@@ -80,32 +80,32 @@ const MORE = [
 
 const QUOTES = [
   {
-    name: 'Rohit Mehta',
+    name: 'Sam Rivera',
     role: 'Sales Lead',
     text: 'Mailtix tells me when a prospect actually looked at my email. Follow-ups are no longer guesswork.',
   },
   {
-    name: 'Priya Shah',
+    name: 'Alex Carter',
     role: 'Founder',
     text: 'The ✓✓ marks in Gmail are simple and clear. I finally know which intros need a nudge.',
   },
   {
-    name: 'Amit Desai',
+    name: 'Jordan Lee',
     role: 'Account Executive',
     text: 'Notifications keep me in flow without leaving Gmail. It shaved hours off my week.',
   },
   {
-    name: 'Neha Iyer',
+    name: 'Riley Brooks',
     role: 'Customer Success',
     text: 'Our team shares one Gmail account. The seen ticks show who already opened a follow-up before anyone replies.',
   },
   {
-    name: 'Karan Joshi',
+    name: 'Casey Nguyen',
     role: 'Client Partner',
     text: 'I open the dashboard before a client call. If they opened the note twice, I start with that thread.',
   },
   {
-    name: 'Sana Ali',
+    name: 'Morgan Ellis',
     role: 'Talent Lead',
     text: 'Group emails used to be a black box. Now I can see which candidate actually opened the message.',
   },

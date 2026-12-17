@@ -1,5 +1,6 @@
-import { DASHBOARD_URL, createTracking, getOverview, markSenderView, saveGmailLink, sendGroup } from '../shared/api.js'
+import { DASHBOARD_URL, createTracking, getOverview, markSenderView, reportSenderClick, saveGmailLink, sendGroup } from '../shared/api.js'
 import { getPrefs } from '../shared/notifPrefs.js'
+import { isSentThreadHash } from '../shared/sentHash.js'
 
 const POLL_ALARM = 'mailpulse-poll'
 const ICON = 'extension_icon.png'
@@ -7,6 +8,8 @@ const HOUR = 3_600_000
 // Wait for sender-view suppress before firing "first open" (Gmail loads the pixel as soon as Sent is opened).
 const FIRST_OPEN_CONFIRM_MS = 5_000
 const pendingFirstOpen = new Map() // trackingId -> timeout id
+const pendingClick = new Map() // trackingId -> timeout id
+const senderHold = new Map() // trackingId -> timestamp; sender just had this sent mail open
 let gmailSentThreadOpen = false // any Gmail tab currently viewing a #sent/<thread>
 
 // ---------- overview cache (shared by the Gmail widget, sent-list marks and popup) ----------
@@ -70,10 +73,10 @@ function detectEvents(items, state, prefs, baseline) {
         prefs.linkClicks &&
         (item.clickCount ?? 0) > 0 &&
         knownClicks === 0 &&
-        !state.clickNotified[item.id]
+        !state.clickNotified[item.id] &&
+        !pendingClick.has(item.id)
       ) {
         events.push({ kind: 'click', item })
-        state.clickNotified[item.id] = true
       }
 
       // First open only (once per email). Mark notified only after confirm (see scheduleFirstOpenNotif).
@@ -175,7 +178,7 @@ async function senderViewCheck(trackingId) {
         return ''
       }
     })()
-    if (/^#sent\/.+/i.test(hash)) onSent = true
+    if (isSentThreadHash(hash)) onSent = true
     const res = await askTab(tab.id, { type: 'IS_SENDER_VIEWING', trackingId })
     if (res?.open) onSent = true
     if (res?.matches) matches = true
@@ -192,6 +195,7 @@ function scheduleFirstOpenNotif(item) {
     try {
       // Only skip when the sender is viewing THIS exact email in Sent.
       // Being somewhere else in Sent must not block or delay a real recipient open.
+      if ((senderHold.get(trackingId) || 0) > Date.now()) return
       const check = await senderViewCheck(trackingId)
       if (check.matches) {
         console.info('[Mailtix] skip first-open notif — sender viewing this email', trackingId)
@@ -223,6 +227,41 @@ function scheduleFirstOpenNotif(item) {
     }
   }, FIRST_OPEN_CONFIRM_MS)
   pendingFirstOpen.set(trackingId, timer)
+}
+
+/** Same delay as first-open: a sender click can be undone before we announce it. */
+function scheduleClickNotif(item, seeingItInGmail) {
+  if (pendingClick.has(item.id)) return
+  const trackingId = item.id
+  const timer = setTimeout(async () => {
+    pendingClick.delete(trackingId)
+    try {
+      cache = { at: 0, data: null }
+      const data = await fetchOverview({ force: true })
+      const fresh = [...(data.recent || []), ...(data.activity || []), ...(data.clicks || [])].find((i) => i.id === trackingId)
+      if (!fresh || (fresh.clickCount ?? 0) < 1) return
+      const { notifState } = await chrome.storage.local.get('notifState')
+      const state = notifState || { emails: {}, notOpened: {}, clickNotified: {} }
+      if (!state.clickNotified) state.clickNotified = {}
+      if (state.clickNotified[trackingId]) return
+      state.clickNotified[trackingId] = true
+      await chrome.storage.local.set({ notifState: state })
+      if (seeingItInGmail) return
+      showNotif('click', fresh)
+    } catch (err) {
+      console.warn('[Mailtix] click confirm failed:', err?.message)
+    }
+  }, FIRST_OPEN_CONFIRM_MS)
+  pendingClick.set(trackingId, timer)
+}
+
+function cancelClickNotif(trackingId) {
+  const timer = pendingClick.get(trackingId)
+  if (timer) {
+    clearTimeout(timer)
+    pendingClick.delete(trackingId)
+  }
+  chrome.notifications.clear(`click-${trackingId}`)
 }
 
 function cancelFirstOpenNotif(trackingId) {
@@ -266,6 +305,10 @@ async function checkForNewOpens() {
     for (const { kind, item } of events.slice(0, 6)) {
       if (kind === 'first') {
         scheduleFirstOpenNotif(item)
+        continue
+      }
+      if (kind === 'click') {
+        scheduleClickNotif(item, seeingItInGmail)
         continue
       }
       if (seeingItInGmail && kind !== 'notOpened') continue
@@ -343,15 +386,36 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true
   }
 
+  if (msg?.type === 'SENDER_LINK_CLICK') {
+    const apply = (data) => {
+      if (!data?.trackingId) return
+      senderHold.set(data.trackingId, Date.now() + 12_000)
+      cancelFirstOpenNotif(data.trackingId)
+      cancelClickNotif(data.trackingId)
+      cache = { at: 0, data: null }
+      checkForNewOpens().catch(() => {})
+    }
+    reportSenderClick(msg.token)
+      .then((data) => {
+        apply(data)
+        sendResponse({ ok: true, trackingId: data?.trackingId })
+        // The pixel request can land after this report. Undo it again before the open notification.
+        setTimeout(() => {
+          reportSenderClick(msg.token).then(apply).catch(() => {})
+        }, 1500)
+      })
+      .catch((err) => sendResponse({ ok: false, code: err.code, error: err.message }))
+    return true
+  }
+
   if (msg?.type === 'SENDER_VIEW') {
+    // Cancel before the API returns. A fast link click leaves the thread before the 5s confirm.
+    senderHold.set(msg.trackingId, Date.now() + 12_000)
+    cancelFirstOpenNotif(msg.trackingId)
     markSenderView(msg.trackingId, { closing: !!msg.closing })
       .then(async () => {
-        if (!msg.closing) {
-          cancelFirstOpenNotif(msg.trackingId)
-          cache = { at: 0, data: null }
-          // Refresh state so openCount undo is visible and false toasts stop.
-          checkForNewOpens().catch(() => {})
-        }
+        cache = { at: 0, data: null }
+        checkForNewOpens().catch(() => {})
         sendResponse({ ok: true })
       })
       .catch((err) => sendResponse({ ok: false, code: err.code, error: err.message }))

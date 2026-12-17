@@ -7,7 +7,9 @@ import { config } from '../config/env.js'
 import Link from '../models/Link.js'
 import ClickEvent from '../models/ClickEvent.js'
 import EmailGroup from '../models/EmailGroup.js'
-import { createTrackingToken, hashTrackingToken } from '../services/token.service.js'
+import User from '../models/User.js'
+import { isProPlan } from '../services/plan.service.js'
+import { TOKEN_FORMAT, createTrackingToken, hashTrackingToken } from '../services/token.service.js'
 import { MAX_LINKS_PER_EMAIL, sanitizeLinks } from '../services/links.service.js'
 import { CLASSIFICATIONS } from '../services/openClassification.service.js'
 
@@ -76,7 +78,9 @@ export async function saveGmailLink(req, res) {
 
 const SENDER_GRACE_MS = 15_000 // pixel often loads before the extension notices the open thread
 const SENDER_HEARTBEAT_MS = 30_000 // short window — content script ends suppress after ~25s even if Sent stays open
-const SENDER_CLOSE_MS = 5_000 // after the sender leaves the thread, late loads are still covered briefly
+const SENDER_CLOSE_MS = 15_000 // after the sender leaves, a slow pixel must not become the recipient's open
+const SENDER_CLICK_MS = 20_000 // the redirect from the sender's own click lands inside this window
+const SENDER_CLICK_UNDO_MS = 8_000 // only the click that raced the report, not an older recipient click
 const senderViewSchema = z.object({ closing: z.boolean().optional() })
 
 /**
@@ -134,16 +138,106 @@ export async function senderView(req, res) {
 
   const now = Date.now()
   if (parsed.data.closing) {
+    // Leaving the sent thread (often by clicking the link) must drop the open that just raced in.
+    const stillThere = tracking.senderViewUntil && tracking.senderViewUntil.getTime() > now - SENDER_GRACE_MS
+    const from = stillThere && tracking.senderViewFrom ? tracking.senderViewFrom : new Date(now - SENDER_GRACE_MS)
     await Tracking.updateOne({ _id: id }, { $set: { senderViewUntil: new Date(now + SENDER_CLOSE_MS) } })
+    await suppressRecentSenderOpens(id, from)
     return res.status(204).end()
   }
   const active = !!tracking.senderViewUntil && tracking.senderViewUntil.getTime() > now
   const from = active && tracking.senderViewFrom ? tracking.senderViewFrom : new Date(now - SENDER_GRACE_MS)
   await Tracking.updateOne({ _id: id }, { $set: { senderViewFrom: from, senderViewUntil: new Date(now + SENDER_HEARTBEAT_MS) } })
-  // First window only: undo opens that raced in just before we noticed the sender.
+  // First window only: undo opens and clicks that raced in just before we noticed the sender.
   // (Later heartbeats must not erase a real recipient open while Sent stays open.)
-  if (!active) await suppressRecentSenderOpens(id, from)
+  if (!active) {
+    await suppressRecentSenderOpens(id, from)
+    await suppressRecentSenderClicks(id, from)
+  }
   res.status(204).end()
+}
+
+/**
+ * The sender clicked a tracked link while reading their own sent mail.
+ * Ignore that click (and one that just raced in) and, if we had not already
+ * noticed the sent thread, also undo the pixel open from opening it.
+ */
+export async function senderClick(req, res) {
+  const parsed = z.object({ token: z.string().regex(TOKEN_FORMAT) }).safeParse(req.body ?? {})
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid request' })
+
+  const link = await Link.findOne({ tokenHash: hashTrackingToken(parsed.data.token), userId: req.user.id })
+    .select('_id trackingId')
+    .lean()
+  if (!link) return res.status(404).json({ error: 'Not found' })
+
+  const tracking = await Tracking.findById(link.trackingId).select('senderViewUntil').lean()
+  if (!tracking) return res.status(404).json({ error: 'Not found' })
+
+  const now = Date.now()
+  const from = new Date(now - SENDER_GRACE_MS)
+  await Tracking.updateOne({ _id: tracking._id }, { $set: { senderClickUntil: new Date(now + SENDER_CLICK_MS) } })
+  await suppressRecentSenderClicks(tracking._id, new Date(now - SENDER_CLICK_UNDO_MS))
+  // Opening the sent message to click the link loads the pixel. Undo that open even if a
+  // sender-view window was already active — the click is the sender, not the recipient.
+  await suppressRecentSenderOpens(tracking._id, from)
+
+  const active = !!tracking.senderViewUntil && tracking.senderViewUntil.getTime() > now
+  if (!active) {
+    await Tracking.updateOne(
+      { _id: tracking._id },
+      { $set: { senderViewFrom: from, senderViewUntil: new Date(now + SENDER_HEARTBEAT_MS) } },
+    )
+  }
+
+  res.json({ trackingId: String(tracking._id) })
+}
+
+async function suppressRecentSenderClicks(trackingId, from) {
+  const clicks = await ClickEvent.find({ trackingId, occurredAt: { $gte: from } }).select('_id linkId').lean()
+  if (!clicks.length) {
+    await clearOpenedIfNothingLeft(trackingId)
+    return
+  }
+
+  await ClickEvent.deleteMany({ _id: { $in: clicks.map((c) => c._id) } })
+  const linkIds = [...new Set(clicks.map((c) => String(c.linkId)))]
+  for (const linkId of linkIds) {
+    const remaining = await ClickEvent.find({ linkId }).sort({ occurredAt: 1 }).select('occurredAt').lean()
+    const last = remaining[remaining.length - 1]
+    await Link.updateOne(
+      { _id: linkId },
+      {
+        $set: {
+          clickCount: remaining.length,
+          firstClickedAt: remaining[0]?.occurredAt ?? null,
+          lastClickedAt: last?.occurredAt ?? null,
+        },
+      },
+    )
+  }
+
+  const all = await ClickEvent.find({ trackingId }).sort({ occurredAt: 1 }).select('occurredAt').lean()
+  const last = all[all.length - 1]
+  await Tracking.updateOne(
+    { _id: trackingId },
+    {
+      $set: {
+        clickCount: all.length,
+        firstClickedAt: all[0]?.occurredAt ?? null,
+        lastClickedAt: last?.occurredAt ?? null,
+      },
+    },
+  )
+  await clearOpenedIfNothingLeft(trackingId)
+}
+
+async function clearOpenedIfNothingLeft(trackingId) {
+  const tracking = await Tracking.findById(trackingId).select('openCount clickCount').lean()
+  if (!tracking) return
+  if ((tracking.openCount ?? 0) === 0 && (tracking.clickCount ?? 0) === 0) {
+    await Tracking.updateOne({ _id: trackingId }, { $set: { status: 'sent', firstOpenedAt: null } })
+  }
 }
 
 export async function createTracking(req, res) {
@@ -161,9 +255,10 @@ export async function createTracking(req, res) {
     sentAt: new Date(),
   })
 
-  // One opaque redirect token per unique link; the raw token is returned exactly once, only its hash is stored.
+  // Link click tracking is Pro only. Free sends keep the original URLs, so nothing is recorded.
+  const owner = await User.findById(req.user.id).select('plan').lean()
   const linkUrls = []
-  const valid = sanitizeLinks(links)
+  const valid = isProPlan(owner?.plan) ? sanitizeLinks(links) : []
   if (valid.length) {
     const prepared = valid.map((l) => ({ ...l, token: createTrackingToken() }))
     await Link.insertMany(

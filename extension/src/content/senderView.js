@@ -4,6 +4,7 @@
 
 import { subscribe } from './overviewClient.js'
 import { normalizeSubject } from '../shared/format.js'
+import { isSentThreadHash, sentMailKind } from '../shared/sentHash.js'
 import { parseRowTime } from './gmailLink.js'
 import { justSentList } from './justSent.js'
 
@@ -14,9 +15,8 @@ const HEARTBEAT_MS = 40_000
 const MAX_SENDER_VIEW_MS = 25_000
 const MATCH_WINDOW_MS = 3 * 60_000
 const THREAD_HASH = /^#[^/]+\/.+/
-const SENT_LIST = /^#sent\/?$/i
-const SENT_THREAD = /^#sent\/.+/i
 const HASH_ID = /\/([^/?#]+)$/i
+const TRACKED_LINK = /\/l\/([A-Za-z0-9_-]{30,100})(?![A-Za-z0-9_-])/
 const HEX_ID = /^[0-9a-f]{10,32}$/i
 
 let recent = []
@@ -88,7 +88,7 @@ function openThread() {
   const timeEl = [...document.querySelectorAll('span[title]')].find((s) => parseRowTime(s.getAttribute('title')))
   const sentAt = parseRowTime(timeEl?.getAttribute('title')) || null
   const emails = [...document.querySelectorAll('span[email]')].map((s) => (s.getAttribute('email') || '').toLowerCase()).filter(Boolean)
-  return { subject, sentAt, emails, inSent: SENT_THREAD.test(location.hash) }
+  return { subject, sentAt, emails, inSent: isSentThreadHash(location.hash) }
 }
 
 function recipientsOf(t) {
@@ -174,7 +174,7 @@ function arm(ids, { force = false } = {}) {
 }
 
 function tick() {
-  const onSentThread = SENT_THREAD.test(location.hash)
+  const onSentThread = isSentThreadHash(location.hash)
   setSentThreadFlag(onSentThread)
 
   if (!THREAD_HASH.test(location.hash)) {
@@ -220,6 +220,42 @@ function armFromSentRow(row) {
   }
 }
 
+function tokenFromAnchor(anchor) {
+  const bits = [
+    anchor.getAttribute('href'),
+    anchor.getAttribute('data-saferedirecturl'),
+    anchor.getAttribute('data-url'),
+    anchor.href,
+  ].filter(Boolean)
+  for (const bit of bits) {
+    const tries = [bit]
+    try {
+      tries.push(decodeURIComponent(bit))
+    } catch {
+      /* keep the raw value */
+    }
+    for (const value of tries) {
+      const match = TRACKED_LINK.exec(value)
+      if (match) return match[1]
+    }
+  }
+  return ''
+}
+
+/** Sender clicked one of their own tracked links. Tell the server before the redirect. */
+function reportOwnLinkClick(e) {
+  if (e.button !== 0 && e.button !== 1) return
+  const anchor = e.target instanceof Element ? e.target.closest('a[href], a[data-saferedirecturl]') : null
+  if (!anchor) return
+  const token = tokenFromAnchor(anchor)
+  if (!token) return
+  try {
+    chrome.runtime.sendMessage({ type: 'SENDER_LINK_CLICK', token }, () => void chrome.runtime.lastError)
+  } catch {
+    /* extension context gone */
+  }
+}
+
 export function watchSenderView() {
   if (timer) return
   subscribe((state) => {
@@ -245,7 +281,10 @@ export function watchSenderView() {
   document.addEventListener(
     'mousedown',
     (e) => {
-      if (!SENT_LIST.test(location.hash) && !SENT_THREAD.test(location.hash) && !/^#sent/i.test(location.hash)) return
+      // Any tracked link in this Gmail tab is the sender clicking their own mail.
+      reportOwnLinkClick(e)
+      // Sent folder, or a Gmail search of sent mail (`in:sent` — hash is #search/in:sent, not #sent).
+      if (!sentMailKind(location.hash)) return
       const row = e.target instanceof Element ? e.target.closest('tr.zA') : null
       if (row) armFromSentRow(row)
     },
@@ -270,7 +309,7 @@ export function watchSenderView() {
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (msg?.type === 'IS_SENDER_VIEWING') {
         const ids = resolveIds()
-        const open = SENT_THREAD.test(location.hash)
+        const open = isSentThreadHash(location.hash)
         // Only re-arm when this tracking actually matches the open thread.
         if (open && msg.trackingId && ids.includes(msg.trackingId)) arm(ids, { force: true })
         sendResponse({

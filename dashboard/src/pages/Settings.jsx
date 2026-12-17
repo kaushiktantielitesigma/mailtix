@@ -81,7 +81,7 @@ function NoteCard({ title, line, tone = 'open' }) {
 function OpenAlertCard() {
   return (
     <span className="gp-open">
-      <b>Amit Desai opened your email.</b>
+      <b>Jordan Lee opened your email.</b>
       <span>Opened 2 times.</span>
       <span>First open 4 minutes after you sent it.</span>
       <em>See the timeline</em>

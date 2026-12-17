@@ -12,6 +12,7 @@ import {
   getTrackingLinks,
   listTracking,
   saveGmailLink,
+  senderClick,
   senderView,
 } from '../controllers/tracking.controller.js'
 import { listContacts } from '../controllers/contacts.controller.js'
@@ -32,6 +33,7 @@ router.get('/insights', getInsights)
 router.get('/contacts', listContacts)
 router.post('/group/send', sendGroup)
 router.get('/groups/:groupId', getGroup)
+router.post('/sender-click', senderClick)
 router.get('/:id', getTracking)
 router.get('/:id/events', getTrackingEvents)
 router.get('/:id/links', getTrackingLinks)

@@ -114,8 +114,23 @@ export default function Widget() {
         setTimeout(confirm, 5000)
         refresh(true)
       } else {
-        setToast(fresh)
-        setTimeout(() => setToast((t) => (t?.id === fresh.id ? null : t)), 9000)
+        // Sender clicking their own sent link can be undone the same way. Confirm before toasting.
+        const id = fresh.id
+        const confirmClick = async () => {
+          await refresh(true)
+          const latest = getState().data
+          const allNow = latest ? [...latest.recent, ...latest.activity, ...(latest.clicks || [])] : []
+          const stillClicked = allNow.find((e) => e.id === id && (e.clickCount ?? 0) > 0)
+          if (!stillClicked) {
+            toasted.current.delete(`click:${id}`)
+            if (previous.current?.clicks) previous.current.clicks[id] = 0
+            return
+          }
+          setToast({ ...stillClicked, toastKind: 'click' })
+          setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 9000)
+        }
+        setTimeout(confirmClick, 5000)
+        refresh(true)
       }
     }
     previous.current = counts
