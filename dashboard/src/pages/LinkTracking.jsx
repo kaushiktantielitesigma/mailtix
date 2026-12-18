@@ -38,7 +38,7 @@ function FreeGate() {
             <li>Who clicked and when</li>
             <li>Top links across your sends</li>
           </ul>
-          <button type="button" className="btn upgrade" onClick={() => navigate('/plans')}>
+          <button type="button" className="btn upgrade" onClick={() => navigate('/pricing')}>
             Upgrade to Pro
           </button>
           <div className="muted small link-gate-note">Free keeps open detection. Pro unlocks link clicks.</div>

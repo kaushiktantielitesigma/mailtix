@@ -187,7 +187,7 @@ export default function Dashboard({ email, onLogout }) {
             )}
           </div>
           <div className="topbar-right" aria-label="Plan">
-            <a href="/plans" className="btn upgrade" onClick={go('/plans')} title="View plans and pricing">
+            <a href="/pricing" className="btn upgrade" onClick={go('/pricing')} title="View plans and pricing">
               Plans &amp; pricing
             </a>
             <a

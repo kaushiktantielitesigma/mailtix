@@ -1,5 +1,5 @@
-import mongoose from 'mongoose'
 import { z } from 'zod'
+import { isId } from '../db/ids.js'
 import User from '../models/User.js'
 import { config } from '../config/env.js'
 import {
@@ -51,7 +51,7 @@ function pickEmail(data) {
 function metaUserId(data) {
   const m = { ...(data?.membership?.metadata || {}), ...(data?.metadata || {}) }
   const id = m.user_id || m.customer_id || m.userId || null
-  return id && mongoose.isValidObjectId(String(id)) ? String(id) : null
+  return id && isId(String(id)) ? String(id) : null
 }
 
 async function resolveUserId(data) {

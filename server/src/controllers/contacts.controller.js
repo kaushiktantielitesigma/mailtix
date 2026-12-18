@@ -1,4 +1,3 @@
-import mongoose from 'mongoose'
 import { z } from 'zod'
 import Tracking from '../models/Tracking.js'
 
@@ -18,64 +17,52 @@ const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
  */
 export async function listContacts(req, res) {
   const { page, limit, q, filter } = querySchema.parse(req.query)
-  const userId = new mongoose.Types.ObjectId(req.user.id)
+  const rows = await Tracking.find({ userId: req.user.id }).select('recipient status sentAt lastOpenedAt').lean()
+  const byEmail = new Map()
 
-  const pipeline = [
-    { $match: { userId } },
-    {
-      $project: {
-        parts: { $split: [{ $toLower: '$recipient' }, ','] },
-        status: 1,
-        sentAt: 1,
-        lastOpenedAt: 1,
-      },
-    },
-    { $addFields: { single: { $eq: [{ $size: '$parts' }, 1] } } },
-    { $unwind: '$parts' },
-    { $addFields: { contact: { $trim: { input: '$parts' } } } },
-    { $match: { contact: { $ne: '' } } },
-    {
-      $group: {
-        _id: '$contact',
-        emailsSent: { $sum: 1 },
-        emailsOpened: {
-          $sum: { $cond: [{ $and: ['$single', { $eq: ['$status', 'opened'] }] }, 1, 0] },
-        },
-        lastContactedAt: { $max: '$sentAt' },
-        lastOpenedAt: { $max: { $cond: ['$single', '$lastOpenedAt', null] } },
-      },
-    },
-  ]
+  for (const row of rows) {
+    const parts = String(row.recipient || '')
+      .toLowerCase()
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean)
+    const single = parts.length === 1
+    for (const contact of parts) {
+      const current = byEmail.get(contact) || {
+        email: contact,
+        emailsSent: 0,
+        emailsOpened: 0,
+        lastContactedAt: null,
+        lastOpenedAt: null,
+      }
+      current.emailsSent += 1
+      if (single && row.status === 'opened') current.emailsOpened += 1
+      if (row.sentAt && (!current.lastContactedAt || row.sentAt > current.lastContactedAt)) current.lastContactedAt = row.sentAt
+      if (single && row.lastOpenedAt && (!current.lastOpenedAt || row.lastOpenedAt > current.lastOpenedAt)) {
+        current.lastOpenedAt = row.lastOpenedAt
+      }
+      byEmail.set(contact, current)
+    }
+  }
 
-  const post = []
-  if (q) post.push({ $match: { _id: { $regex: escapeRegex(q.toLowerCase()) } } })
-  if (filter === 'opened') post.push({ $match: { emailsOpened: { $gt: 0 } } })
-  if (filter === 'unopened') post.push({ $match: { emailsOpened: 0 } })
+  let items = [...byEmail.values()]
+  if (q) {
+    const pattern = new RegExp(escapeRegex(q.toLowerCase()))
+    items = items.filter((contact) => pattern.test(contact.email))
+  }
+  if (filter === 'opened') items = items.filter((contact) => contact.emailsOpened > 0)
+  if (filter === 'unopened') items = items.filter((contact) => contact.emailsOpened === 0)
+  items.sort((a, b) => {
+    const at = a.lastContactedAt ? new Date(a.lastContactedAt).getTime() : 0
+    const bt = b.lastContactedAt ? new Date(b.lastContactedAt).getTime() : 0
+    if (bt !== at) return bt - at
+    return a.email < b.email ? -1 : a.email > b.email ? 1 : 0
+  })
 
-  const [result] = await Tracking.aggregate([
-    ...pipeline,
-    ...post,
-    {
-      $facet: {
-        items: [
-          { $sort: { lastContactedAt: -1, _id: 1 } },
-          { $skip: (page - 1) * limit },
-          { $limit: limit },
-        ],
-        total: [{ $count: 'n' }],
-      },
-    },
-  ])
-
-  const total = result.total[0]?.n ?? 0
+  const total = items.length
+  const start = (page - 1) * limit
   res.json({
-    items: result.items.map((c) => ({
-      email: c._id,
-      emailsSent: c.emailsSent,
-      emailsOpened: c.emailsOpened,
-      lastContactedAt: c.lastContactedAt,
-      lastOpenedAt: c.lastOpenedAt,
-    })),
+    items: items.slice(start, start + limit),
     page,
     limit,
     total,

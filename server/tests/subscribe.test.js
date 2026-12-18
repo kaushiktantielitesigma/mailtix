@@ -1,24 +1,20 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
-import mongoose from 'mongoose'
-import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../src/app.js'
 import { connectDb, disconnectDb } from '../src/config/db.js'
+import Subscriber from '../src/models/Subscriber.js'
 
-let mongod
 let app
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create()
-  await connectDb(mongod.getUri('mailpulse_subscribe'))
+  await connectDb()
   app = createApp()
 })
 afterAll(async () => {
   await disconnectDb()
-  await mongod?.stop()
 })
 beforeEach(async () => {
-  await mongoose.model('Subscriber').deleteMany({})
+  await Subscriber.deleteMany({})
 })
 
 describe('product updates list', () => {
@@ -30,7 +26,7 @@ describe('product updates list', () => {
     const again = await request(app).post('/api/subscribe').send({ email: 'ada@example.com' })
     expect(again.status).toBe(200)
     expect(again.body).toEqual({ ok: true, already: true })
-    expect(await mongoose.model('Subscriber').countDocuments()).toBe(1)
+    expect(await Subscriber.countDocuments()).toBe(1)
   })
 
   it('rejects an address that is not an email', async () => {

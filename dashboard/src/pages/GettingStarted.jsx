@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getAuth } from '../services/api.js'
 import { detectExtension } from '../services/extensionBridge.js'
 import { navigate } from '../router.js'
+import { go } from '../components/SiteChrome.jsx'
 import GoogleButton from '../components/GoogleButton.jsx'
 import BrandHeader, { StepDots } from '../components/BrandHeader.jsx'
 import BrandLogo from '../components/BrandLogo.jsx'
@@ -49,9 +50,9 @@ export default function GettingStarted() {
       <BrandHeader
         home={false}
         right={(
-          <button type="button" className="auth-top-link" onClick={() => navigate('/login')}>
+          <a href="/login" className="lp-btn lp-btn-sm" onClick={go('/login')}>
             Log in
-          </button>
+          </a>
         )}
       />
       <main className="mk-center auth-signup">
@@ -108,6 +109,11 @@ export default function GettingStarted() {
         <p className="fine">
           Email tracking may need to be disclosed to recipients under your local privacy and anti-spam laws.
         </p>
+        <nav className="auth-legal-inline" aria-label="Company">
+          <a href="/about" onClick={go('/about')}>About</a>
+          <a href="/privacy" onClick={go('/privacy')}>Privacy</a>
+          <a href="/contact" onClick={go('/contact')}>Contact</a>
+        </nav>
         <button type="button" className="auth-link subtle" onClick={() => navigate('/')}>
           ← Back to home
         </button>

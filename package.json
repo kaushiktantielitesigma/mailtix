@@ -2,7 +2,7 @@
   "name": "mailtix",
   "version": "1.0.0",
   "private": true,
-  "description": "Mailtix - Gmail open-detection (React + Chrome MV3 + Express + MongoDB)",
+  "description": "Mailtix - Gmail open-detection (React + Chrome MV3 + Express + Cloud Firestore)",
   "workspaces": [
     "extension",
     "server",

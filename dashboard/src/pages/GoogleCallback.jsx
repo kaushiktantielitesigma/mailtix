@@ -30,7 +30,7 @@ export default function GoogleCallback({ onSignedIn }) {
       .then((auth) => {
         sendAuthToExtension(auth)
         onSignedIn()
-        if (!auth.onboarded) navigate('/pricing', { replace: true })
+        if (origin === 'signup' && !auth.onboarded) navigate('/pricing', { replace: true })
         else navigate('/latest-activity', { replace: true })
       })
       .catch((err) => setError(err.message))

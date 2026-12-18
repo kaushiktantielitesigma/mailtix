@@ -4,7 +4,9 @@ export function loadConfig(env = process.env) {
   const config = {
     nodeEnv: env.NODE_ENV || 'development',
     port: num(env.PORT, 5000),
-    mongoUri: env.MONGODB_URI || 'mongodb://127.0.0.1:27017/mailpulse',
+    firebaseProjectId: env.FIREBASE_PROJECT_ID || '',
+    firebaseClientEmail: env.FIREBASE_CLIENT_EMAIL || '',
+    firebasePrivateKey: (env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
     clientUrl: env.CLIENT_URL || 'http://localhost:5173',
     // Extra allowed CORS origins (comma separated), e.g. chrome-extension://<id>
     extraOrigins: (env.EXTENSION_ORIGINS || '')
@@ -69,6 +71,9 @@ export function loadConfig(env = process.env) {
     }
     if (!config.apiBaseUrl.startsWith('https://')) {
       throw new Error('API_BASE_URL must use https in production')
+    }
+    if (!config.firebaseProjectId) {
+      throw new Error('FIREBASE_PROJECT_ID is required in production')
     }
   }
   return config

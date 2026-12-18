@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
-import mongoose from 'mongoose'
 import { z } from 'zod'
+import { isId } from '../db/ids.js'
 import Tracking from '../models/Tracking.js'
 import EmailGroup from '../models/EmailGroup.js'
 import Link from '../models/Link.js'
@@ -284,7 +284,7 @@ export async function sendGroup(req, res) {
 /** One group email: every recipient with their own open status, first opener first. Owner only. */
 export async function getGroup(req, res) {
   const { groupId } = req.params
-  if (!mongoose.isValidObjectId(groupId)) return res.status(404).json({ error: 'Not found' })
+  if (!isId(groupId)) return res.status(404).json({ error: 'Not found' })
   const group = await EmailGroup.findOne({ _id: groupId, userId: req.user.id }).lean()
   if (!group) return res.status(404).json({ error: 'Not found' })
   const members = await Tracking.find({ groupId: group._id, userId: req.user.id }).select('-trackingTokenHash -userId -__v').lean()

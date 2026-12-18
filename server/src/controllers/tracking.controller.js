@@ -1,4 +1,4 @@
-import mongoose from 'mongoose'
+import { isId } from '../db/ids.js'
 import { z } from 'zod'
 import Tracking from '../models/Tracking.js'
 import OpenEvent from '../models/OpenEvent.js'
@@ -67,7 +67,7 @@ const gmailLinkSchema = z.object({
 /** The extension saves the Gmail message link of a sent email (from the sent list). Owner only. */
 export async function saveGmailLink(req, res) {
   const { id } = req.params
-  if (!mongoose.isValidObjectId(id)) return res.status(404).json({ error: 'Not found' })
+  if (!isId(id)) return res.status(404).json({ error: 'Not found' })
   const parsed = gmailLinkSchema.safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ error: 'Invalid Gmail link' })
   const link = `${parsed.data.base}#inbox/${parsed.data.messageId.toLowerCase()}`
@@ -129,7 +129,7 @@ async function suppressRecentSenderOpens(trackingId, from) {
  */
 export async function senderView(req, res) {
   const { id } = req.params
-  if (!mongoose.isValidObjectId(id)) return res.status(404).json({ error: 'Not found' })
+  if (!isId(id)) return res.status(404).json({ error: 'Not found' })
   const parsed = senderViewSchema.safeParse(req.body ?? {})
   if (!parsed.success) return res.status(400).json({ error: 'Invalid request' })
 
@@ -316,7 +316,7 @@ export async function listTracking(req, res) {
 
 export async function getTracking(req, res) {
   const { id } = req.params
-  if (!mongoose.isValidObjectId(id)) return res.status(404).json({ error: 'Not found' })
+  if (!isId(id)) return res.status(404).json({ error: 'Not found' })
   const tracking = await Tracking.findOne({ _id: id, userId: req.user.id }).lean()
   if (!tracking) return res.status(404).json({ error: 'Not found' })
   res.json(toDto(tracking))
@@ -325,7 +325,7 @@ export async function getTracking(req, res) {
 /** Open timeline for one email (owner only). Raw events hold no IP / user agent. */
 export async function getTrackingEvents(req, res) {
   const { id } = req.params
-  if (!mongoose.isValidObjectId(id)) return res.status(404).json({ error: 'Not found' })
+  if (!isId(id)) return res.status(404).json({ error: 'Not found' })
   const tracking = await Tracking.findOne({ _id: id, userId: req.user.id }).select('_id').lean()
   if (!tracking) return res.status(404).json({ error: 'Not found' })
   const events = await OpenEvent.find({ trackingId: tracking._id })
@@ -349,7 +349,7 @@ export async function getTrackingEvents(req, res) {
 /** Tracked links of one email with their click counts (owner only). The redirect tokens are never exposed. */
 export async function getTrackingLinks(req, res) {
   const { id } = req.params
-  if (!mongoose.isValidObjectId(id)) return res.status(404).json({ error: 'Not found' })
+  if (!isId(id)) return res.status(404).json({ error: 'Not found' })
   const tracking = await Tracking.findOne({ _id: id, userId: req.user.id }).select('_id').lean()
   if (!tracking) return res.status(404).json({ error: 'Not found' })
   const links = await Link.find({ trackingId: tracking._id, userId: req.user.id })
@@ -370,7 +370,7 @@ export async function getTrackingLinks(req, res) {
 
 export async function deleteTracking(req, res) {
   const { id } = req.params
-  if (!mongoose.isValidObjectId(id)) return res.status(404).json({ error: 'Not found' })
+  if (!isId(id)) return res.status(404).json({ error: 'Not found' })
   const tracking = await Tracking.findOneAndDelete({ _id: id, userId: req.user.id })
   if (!tracking) return res.status(404).json({ error: 'Not found' })
   await Promise.all([
@@ -389,24 +389,22 @@ export async function deleteTracking(req, res) {
 // ---------- summary endpoints used by the dashboard, popup and Gmail widget ----------
 
 async function computeStats(userId) {
-  const uid = new mongoose.Types.ObjectId(userId)
   const day = new Date(Date.now() - 24 * 3600 * 1000)
   const week = new Date(Date.now() - 7 * 24 * 3600 * 1000)
-  const [row] = await Tracking.aggregate([
-    { $match: { userId: uid } },
-    {
-      $group: {
-        _id: null,
-        total: { $sum: 1 },
-        opened: { $sum: { $cond: [{ $eq: ['$status', 'opened'] }, 1, 0] } },
-        openedLast24h: { $sum: { $cond: [{ $gte: ['$lastOpenedAt', day] }, 1, 0] } },
-        sentLast7d: { $sum: { $cond: [{ $gte: ['$sentAt', week] }, 1, 0] } },
-        totalOpens: { $sum: '$openCount' },
-        clicked: { $sum: { $cond: [{ $gt: ['$clickCount', 0] }, 1, 0] } },
-        totalClicks: { $sum: '$clickCount' },
-      },
+  const emails = await Tracking.find({ userId }).select('status lastOpenedAt sentAt openCount clickCount').lean()
+  const row = emails.reduce(
+    (acc, email) => {
+      acc.total += 1
+      if (email.status === 'opened') acc.opened += 1
+      if (email.lastOpenedAt && email.lastOpenedAt >= day) acc.openedLast24h += 1
+      if (email.sentAt && email.sentAt >= week) acc.sentLast7d += 1
+      acc.totalOpens += email.openCount || 0
+      if ((email.clickCount || 0) > 0) acc.clicked += 1
+      acc.totalClicks += email.clickCount || 0
+      return acc
     },
-  ])
+    { total: 0, opened: 0, openedLast24h: 0, sentLast7d: 0, totalOpens: 0, clicked: 0, totalClicks: 0 },
+  )
   const total = row?.total ?? 0
   const opened = row?.opened ?? 0
   return {
@@ -564,7 +562,7 @@ export async function getFeed(req, res) {
  * them by hour / day in the user's own time zone.
  */
 export async function getInsights(req, res) {
-  const userId = new mongoose.Types.ObjectId(req.user.id)
+  const userId = req.user.id
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000)
 
   const [stats, sent, openedRecently, firstOpens] = await Promise.all([

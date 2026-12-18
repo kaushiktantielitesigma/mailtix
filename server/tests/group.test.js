@@ -1,7 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
-import mongoose from 'mongoose'
-import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../src/app.js'
 import { connectDb, disconnectDb } from '../src/config/db.js'
 import Tracking from '../src/models/Tracking.js'
@@ -16,7 +14,6 @@ import { PIXEL_PLACEHOLDER, cleanCopy, linkPlaceholder, personalize } from '../s
 import { smtpTransport, toSmtpData } from '../src/services/smtp.service.js'
 import { buildMime } from '../src/services/gmail.service.js'
 
-let mongod
 let app
 const saved = {}
 
@@ -124,15 +121,13 @@ async function connectGmail(jwt, email = 'owner@gmail.com', mode) {
 }
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create()
-  await connectDb(mongod.getUri('mailpulse_group'))
+  await connectDb()
   app = createApp()
   Object.assign(saved, { id: config.googleClientId, secret: config.googleClientSecret, win: config.ignoreOpensWithinSeconds })
 })
 afterAll(async () => {
   Object.assign(config, { googleClientId: saved.id, googleClientSecret: saved.secret, ignoreOpensWithinSeconds: saved.win })
   await disconnectDb()
-  await mongod?.stop()
 })
 beforeEach(async () => {
   config.googleClientId = 'cid.apps.googleusercontent.com'

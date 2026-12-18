@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
-import mongoose from 'mongoose'
-import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../src/app.js'
 import { connectDb, disconnectDb } from '../src/config/db.js'
 import Tracking from '../src/models/Tracking.js'
@@ -11,7 +9,6 @@ import Link from '../src/models/Link.js'
 import ClickEvent from '../src/models/ClickEvent.js'
 import { config } from '../src/config/env.js'
 
-let mongod
 let app
 
 async function signup(email, plan = 'pro') {
@@ -26,15 +23,13 @@ const tick = () => new Promise((r) => setTimeout(r, 8))
 
 let savedClickWindow
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create()
-  await connectDb(mongod.getUri('mailpulse_links'))
+  await connectDb()
   app = createApp()
   savedClickWindow = config.ignoreClicksWithinSeconds
 })
 afterAll(async () => {
   config.ignoreClicksWithinSeconds = savedClickWindow
   await disconnectDb()
-  await mongod?.stop()
 })
 beforeEach(async () => {
   // Fixtures click right after sending; only the ignore-window test turns the window back on.
@@ -44,7 +39,7 @@ beforeEach(async () => {
     OpenEvent.deleteMany({}),
     Link.deleteMany({}),
     ClickEvent.deleteMany({}),
-    mongoose.model('User').deleteMany({}),
+    User.deleteMany({}),
   ])
 })
 

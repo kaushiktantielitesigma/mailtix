@@ -1,13 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
-import mongoose from 'mongoose'
-import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../src/app.js'
 import { connectDb, disconnectDb } from '../src/config/db.js'
 import Tracking from '../src/models/Tracking.js'
 import OpenEvent from '../src/models/OpenEvent.js'
+import User from '../src/models/User.js'
 
-let mongod
 let app
 
 async function signup(email) {
@@ -20,16 +18,14 @@ const get = (jwt, url) => request(app).get(url).set('Authorization', `Bearer ${j
 const open = (rec) => request(app).get(`/track/${rec.trackingToken}.gif`)
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create()
-  await connectDb(mongod.getUri('mailpulse_insights'))
+  await connectDb()
   app = createApp()
 })
 afterAll(async () => {
   await disconnectDb()
-  await mongod?.stop()
 })
 beforeEach(async () => {
-  await Promise.all([Tracking.deleteMany({}), OpenEvent.deleteMany({}), mongoose.model('User').deleteMany({})])
+  await Promise.all([Tracking.deleteMany({}), OpenEvent.deleteMany({}), User.deleteMany({})])
 })
 
 describe('private insight endpoints', () => {

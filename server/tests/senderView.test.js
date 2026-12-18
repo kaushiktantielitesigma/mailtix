@@ -1,14 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
-import mongoose from 'mongoose'
-import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../src/app.js'
 import { connectDb, disconnectDb } from '../src/config/db.js'
 import Tracking from '../src/models/Tracking.js'
 import OpenEvent from '../src/models/OpenEvent.js'
+import User from '../src/models/User.js'
 import { config } from '../src/config/env.js'
 
-let mongod
 let app
 let savedOpenWindow
 
@@ -26,19 +24,17 @@ async function sentEmail(jwt) {
 }
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create()
-  await connectDb(mongod.getUri('mailpulse_sender_view'))
+  await connectDb()
   app = createApp()
   savedOpenWindow = config.ignoreOpensWithinSeconds
 })
 afterAll(async () => {
   config.ignoreOpensWithinSeconds = savedOpenWindow
   await disconnectDb()
-  await mongod?.stop()
 })
 beforeEach(async () => {
   config.ignoreOpensWithinSeconds = 60
-  await Promise.all([Tracking.deleteMany({}), OpenEvent.deleteMany({}), mongoose.model('User').deleteMany({})])
+  await Promise.all([Tracking.deleteMany({}), OpenEvent.deleteMany({}), User.deleteMany({})])
 })
 
 describe('sender reading their own sent email', () => {

@@ -18,7 +18,7 @@ const TABS = [
 function goPlans(e) {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return
   e.preventDefault()
-  navigate('/plans')
+  navigate('/pricing')
 }
 
 function AppearRow({ label, hint, checked, disabled, onChange, preview, extra, dim }) {
@@ -369,7 +369,7 @@ export default function Settings({ tab = 'gmail' }) {
             </div>
 
             <div className="plan-current-actions">
-              <a href="/plans" className="btn plan-update-btn" onClick={goPlans}>
+              <a href="/pricing" className="btn plan-update-btn" onClick={goPlans}>
                 {currentPlan === 'pro' ? 'Change billing' : 'Upgrade to Pro'}
               </a>
               {checkoutNote && (

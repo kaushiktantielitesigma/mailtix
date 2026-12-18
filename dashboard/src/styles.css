@@ -909,3 +909,266 @@ td.empty { text-align: center; color: var(--muted); padding: 34px; }
 .group-link-table td { border-bottom: 0; padding: 4px 6px; }
 .group-link-table td:first-child { width: 34%; font-weight: 600; }
 .group-link-table td.num { width: 44px; }
+
+/* Dashboard layout polish */
+.main {
+  width: 100%;
+  max-width: 1680px;
+  margin: 0 auto;
+}
+
+.topbar,
+.main > .card,
+.main > .link-module-grid,
+.main > .email-detail-wrap,
+.main > .settings-layout,
+.main > .charts,
+.main > .statcards {
+  width: 100%;
+  max-width: 1320px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.topbar {
+  min-height: 58px;
+  margin-bottom: 20px;
+  padding: 2px 0;
+}
+
+.topbar-left {
+  display: flex;
+  min-height: 50px;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.topbar-right {
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.card,
+.statcard,
+.appear {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.tab-head,
+.toolbar,
+.contacts-toolbar,
+.pager {
+  align-items: center;
+}
+
+.toolbar {
+  gap: 12px;
+}
+
+.toolbar .search,
+.contacts-toolbar .search {
+  height: 40px;
+}
+
+.tabs,
+.utabs,
+.pager-btns,
+.topbar-right,
+.dstat-side,
+.detail-tabs,
+.more,
+.empty.big {
+  justify-content: center;
+}
+
+.tabs {
+  align-items: center;
+}
+
+.tab-head,
+.pager {
+  min-height: 48px;
+}
+
+.act-row,
+.feed li,
+.mini-list li,
+.top-links li,
+.clicked-emails li,
+.toplinks li {
+  align-items: center;
+}
+
+.tablewrap {
+  border-radius: 10px;
+}
+
+th,
+td {
+  vertical-align: middle;
+}
+
+th.num,
+td.num {
+  text-align: center;
+}
+
+.pager {
+  padding-top: 4px;
+}
+
+.empty.big {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  max-width: 520px;
+  line-height: 1.55;
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .shell { grid-template-columns: 210px 1fr; }
+  .main { padding-left: 22px; padding-right: 22px; }
+  .topbar { align-items: center; }
+  .statcards { gap: 12px; }
+}
+
+@media (max-width: 760px) {
+  .shell { display: block; }
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    width: 100%;
+    height: auto;
+    min-height: 58px;
+    padding: 8px 12px;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .sidebar .brand {
+    min-height: 40px;
+    padding: 4px;
+  }
+  .sidebar nav {
+    flex: 1;
+    min-width: 0;
+    flex-direction: row;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sidebar nav::-webkit-scrollbar { display: none; }
+  .sidebar nav a {
+    flex: 0 0 auto;
+    padding: 9px 10px;
+  }
+  .sidebar-foot {
+    margin: 0;
+    margin-left: 2px;
+  }
+  .account {
+    min-width: 0;
+    border: 0;
+    padding: 0;
+  }
+  .account .me { display: none; }
+  .signout {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 10px;
+    font-size: 0;
+  }
+  .signout svg { width: 18px; height: 18px; }
+  .main {
+    max-width: none;
+    padding: 14px 12px 28px;
+  }
+  .topbar {
+    min-height: 0;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .topbar-left,
+  .topbar-right {
+    width: 100%;
+  }
+  .topbar-right {
+    justify-content: space-between;
+  }
+  .topbar h1 { font-size: 22px; }
+  .topbar-note { margin-top: 4px; }
+  .card,
+  .statcard,
+  .appear { padding: 14px; }
+  .tab-head,
+  .toolbar,
+  .contacts-toolbar {
+    gap: 8px;
+  }
+  .utabs {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .utabs button {
+    flex: 1;
+    justify-content: center;
+  }
+  .tab-head .btn {
+    width: 100%;
+  }
+  .toolbar .search,
+  .contacts-toolbar .search {
+    width: 100%;
+  }
+  .pager {
+    justify-content: center;
+  }
+  .pager > .muted {
+    width: 100%;
+    text-align: center;
+  }
+  .pager-btns {
+    width: 100%;
+    justify-content: center;
+  }
+  .contacts-toolbar .tabs {
+    width: 100%;
+    justify-content: center;
+  }
+  .contacts-toolbar .tabs button {
+    flex: 1;
+  }
+  .empty.big {
+    min-height: 180px;
+  }
+}
+
+@media (max-width: 560px) {
+  .topbar-right .btn.upgrade,
+  .topbar-right .plan-pill {
+    min-height: 38px;
+  }
+  .topbar-right .plan-pill {
+    justify-content: center;
+  }
+  .statcards,
+  .statcards.three {
+    grid-template-columns: 1fr;
+  }
+  .card,
+  .statcard,
+  .appear {
+    border-radius: 12px;
+  }
+  .act-row {
+    gap: 8px;
+  }
+  .act-row .right {
+    min-width: 56px;
+  }
+}

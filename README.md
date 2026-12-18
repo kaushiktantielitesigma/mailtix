@@ -1,17 +1,17 @@
 # Mailtix
 
-Gmail email **open detection** MVP: React + Chrome MV3 extension, React dashboard, Node/Express API, MongoDB.
+Gmail email **open detection** MVP: React + Chrome MV3 extension, React dashboard, Node/Express API, Cloud Firestore.
 Implements `Mailtix_Cursor_Implementation_Brief.md`.
 
 ```
 extension/   Chrome MV3 extension (Vite + @crxjs, React popup, Gmail content scripts)
-server/      Express API + MongoDB (mongoose), tests with vitest
+server/      Express API + Cloud Firestore, tests with vitest
 dashboard/   React web dashboard
 ```
 
 ## Setup
 
-1. **MongoDB** must be running (local `mongod`, Docker `docker run -p 27017:27017 mongo`, or an Atlas URI in `server/.env`).
+1. **Firestore** credentials in `server/.env`: `FIREBASE_PROJECT_ID` plus a service account (`FIREBASE_CLIENT_EMAIL` and `FIREBASE_PRIVATE_KEY`). For local dev you can instead run the Firestore emulator and set `FIRESTORE_EMULATOR_HOST`.
 2. `npm install` (root, installs all workspaces)
 3. `server/.env` already has dev defaults; see `server/.env.example` for everything configurable.
 
@@ -28,7 +28,7 @@ Edits in `extension/src` rebuild automatically (popup hot-reloads; refresh Gmail
 ## Test
 
 ```
-npm test               # backend tests (uses an in-memory MongoDB, no setup needed)
+npm test               # backend tests (in-memory database, no Firebase project needed)
 ```
 
 ## Onboarding flow

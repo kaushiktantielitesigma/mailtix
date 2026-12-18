@@ -1,12 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
-import mongoose from 'mongoose'
-import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../src/app.js'
 import { connectDb, disconnectDb } from '../src/config/db.js'
 import Tracking from '../src/models/Tracking.js'
 import OpenEvent from '../src/models/OpenEvent.js'
 import PixelHitEvent from '../src/models/PixelHitEvent.js'
+import User from '../src/models/User.js'
 import { config } from '../src/config/env.js'
 import {
   CLASSIFICATIONS,
@@ -16,7 +15,6 @@ import {
   looksLikeLegacyBotUa,
 } from '../src/services/openClassification.service.js'
 
-let mongod
 let app
 let savedOpenWindow
 let savedProxyWindow
@@ -46,8 +44,7 @@ async function createTracking(jwt, { sentAtOffsetMs = 0 } = {}) {
 }
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create()
-  await connectDb(mongod.getUri('mailpulse_open_classification'))
+  await connectDb()
   app = createApp()
   savedOpenWindow = config.ignoreOpensWithinSeconds
   savedProxyWindow = config.ignoreProxyOpensWithinSeconds
@@ -56,7 +53,6 @@ afterAll(async () => {
   config.ignoreOpensWithinSeconds = savedOpenWindow
   config.ignoreProxyOpensWithinSeconds = savedProxyWindow
   await disconnectDb()
-  await mongod?.stop()
 })
 beforeEach(async () => {
   config.ignoreOpensWithinSeconds = 5
@@ -65,7 +61,7 @@ beforeEach(async () => {
     Tracking.deleteMany({}),
     OpenEvent.deleteMany({}),
     PixelHitEvent.deleteMany({}),
-    mongoose.model('User').deleteMany({}),
+    User.deleteMany({}),
   ])
 })
 

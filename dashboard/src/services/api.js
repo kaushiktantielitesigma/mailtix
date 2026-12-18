@@ -108,6 +108,9 @@ export async function refreshSession() {
 /** Footer “Stay in the loop”. Saves the address for product updates. */
 export const subscribeNewsletter = (email) => request('/api/subscribe', { method: 'POST', body: { email } })
 
+/** Contact page. `website` is a honeypot and should stay empty. */
+export const sendContact = (body) => request('/api/contact', { method: 'POST', body })
+
 /** Whop Pro checkout: { configured, periods } */
 export const fetchBillingStatus = () => request('/api/billing/status')
 

@@ -1,20 +1,16 @@
 import crypto from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
-import mongoose from 'mongoose'
-import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../src/app.js'
 import { connectDb, disconnectDb } from '../src/config/db.js'
 import { config } from '../src/config/env.js'
+import User from '../src/models/User.js'
 
-let mongod
 let app
-const User = () => mongoose.model('User')
 const SECRET = 'whsec_test_secret'
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create()
-  await connectDb(mongod.getUri('mailpulse_billing'))
+  await connectDb()
   config.whopWebhookSecret = SECRET
   app = createApp()
 })
@@ -22,10 +18,9 @@ afterAll(async () => {
   config.whopWebhookSecret = ''
   config.whopCheckoutMonthly = ''
   await disconnectDb()
-  await mongod?.stop()
 })
 beforeEach(async () => {
-  await User().deleteMany({})
+  await User.deleteMany({})
 })
 
 const signup = async (email = 'pay@example.com') =>
@@ -46,14 +41,14 @@ function signed(body) {
 }
 
 async function planOf(email = 'pay@example.com') {
-  const user = await User().findOne({ email }).lean()
+  const user = await User.findOne({ email }).lean()
   return { plan: user.plan, billingPeriod: user.billingPeriod }
 }
 
 describe('Whop failure does not change the plan', () => {
   it('leaves the account unchanged when the payment fails', async () => {
     const { user } = await signup()
-    await User().updateOne({ _id: user.id }, { plan: 'free' })
+    await User.updateOne({ _id: user.id }, { plan: 'free' })
 
     for (const body of [
       { type: 'payment.failed', data: { status: 'failed', metadata: { user_id: user.id, email: 'pay@example.com' } } },
@@ -70,7 +65,7 @@ describe('Whop failure does not change the plan', () => {
 
   it('grants Pro only after a paid payment', async () => {
     const { user } = await signup()
-    await User().updateOne({ _id: user.id }, { plan: 'free' })
+    await User.updateOne({ _id: user.id }, { plan: 'free' })
     const res = await signed({
       type: 'payment.succeeded',
       data: { status: 'paid', metadata: { user_id: user.id, period: 'yearly' } },
@@ -82,7 +77,7 @@ describe('Whop failure does not change the plan', () => {
   it('does not store a billing period when checkout is only started', async () => {
     config.whopCheckoutMonthly = 'https://whop.com/checkout/plan_test'
     const { token } = await signup()
-    await User().updateOne({ email: 'pay@example.com' }, { plan: 'free' })
+    await User.updateOne({ email: 'pay@example.com' }, { plan: 'free' })
     const res = await request(app)
       .post('/api/billing/checkout')
       .set('Authorization', `Bearer ${token}`)

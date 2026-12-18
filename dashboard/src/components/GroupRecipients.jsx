@@ -148,7 +148,7 @@ export default function GroupRecipients({ groupId, currentId, refreshKey, pro = 
             <b>See who opened</b>
             <div className="muted small">Pro shows which recipient opened and how many times.</div>
           </div>
-          <button type="button" className="btn ghost" onClick={() => navigate('/plans')}>Upgrade</button>
+          <button type="button" className="btn ghost" onClick={() => navigate('/pricing')}>Upgrade</button>
         </div>
       )}
 

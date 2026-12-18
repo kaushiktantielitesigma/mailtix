@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { navigate } from '../router.js'
-import BrandLogo from '../components/BrandLogo.jsx'
+import { SiteFooter, SiteHeader } from '../components/SiteChrome.jsx'
 import { BILLING, PLAN_NOTE, PLANS, proPriceFor } from '../planData.js'
-import { subscribeNewsletter } from '../services/api.js'
 
 const START = '/getting-started'
 const HERO_LAPTOP = '/images/Gmail_Email_Analytics_Dashboard.png'
@@ -277,11 +276,13 @@ function go(path) {
 export default function Landing() {
   const [tab, setTab] = useState('tracking')
   const [billing, setBilling] = useState('yearly')
-  const [news, setNews] = useState({ status: 'idle', message: '' })
   const detail = FEATURE_DETAIL[tab]
 
   useEffect(() => {
     document.title = 'Mailtix — Track, Automate & Get More from Gmail'
+    if (window.location.hash === '#features') {
+      requestAnimationFrame(() => document.getElementById('features')?.scrollIntoView())
+    }
     return () => { document.title = 'Mailtix' }
   }, [])
 
@@ -303,20 +304,7 @@ export default function Landing() {
 
   return (
     <div className="lp">
-      <header className="lp-nav">
-        <div className="lp-shell lp-nav-inner">
-          <a href="/" className="lp-brand" onClick={go('/')}>
-            <BrandLogo variant="full" size="md" />
-          </a>
-          <nav>
-            <a href="/plans" onClick={go('/plans')}>Pricing</a>
-            <a href="/login" className="lp-nav-login" onClick={go('/login')}>Log in</a>
-            <a href={START} className="lp-btn lp-btn-sm" onClick={go(START)}>
-              Get Started Free <span aria-hidden="true">→</span>
-            </a>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader />
 
       <section className="lp-hero">
         <div className="lp-hero-wave-wrap" aria-hidden="true">
@@ -473,7 +461,7 @@ export default function Landing() {
                   {p.available ? (
                     <a href={START} className="lp-btn block" onClick={go(START)}>{p.cta}</a>
                   ) : (
-                    <a href="/plans" className={`lp-btn block${hot ? '' : ' ghost-dark'}`} onClick={go('/plans')}>
+                    <a href="/pricing" className={`lp-btn block${hot ? '' : ' ghost-dark'}`} onClick={go('/pricing')}>
                       {hot ? `Get Pro — ${priceMain}` : p.cta}
                     </a>
                   )}
@@ -483,7 +471,7 @@ export default function Landing() {
           </div>
           <p className="lp-plans-note">
             {PLAN_NOTE}{' '}
-            <a href="/plans" onClick={go('/plans')}>See full plans →</a>
+            <a href="/pricing" onClick={go('/pricing')}>See full plans →</a>
           </p>
         </div>
       </section>
@@ -533,67 +521,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="lp-foot">
-        <div className="lp-shell lp-foot-grid">
-          <div className="lp-foot-brand-col">
-            <a href="/" className="lp-brand" onClick={go('/')}>
-              <BrandLogo variant="full" size="md" tone="dark" className="lp-foot-logo" />
-            </a>
-            <p>Track opens and clicks from Gmail — without reading your mailbox.</p>
-          </div>
-          <div>
-            <h4>Product</h4>
-            <a href="#features">Email tracking</a>
-            <a href="#features">Link tracking</a>
-            <a href="#features">Notifications</a>
-            <a href="#features">Analytics</a>
-          </div>
-          <div>
-            <h4>Account</h4>
-            <a href="/plans" onClick={go('/plans')}>Plans &amp; pricing</a>
-            <a href="/login" onClick={go('/login')}>Log in</a>
-            <a href={START} onClick={go(START)}>Get started free</a>
-          </div>
-          <div className="lp-foot-news">
-            <h4>Stay in the loop</h4>
-            <p className="lp-foot-news-copy">Product updates — no spam.</p>
-            {news.status === 'done' ? (
-              <p className="lp-news-msg" role="status">{news.message}</p>
-            ) : (
-              <form
-                className="lp-news"
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  const email = String(new FormData(e.currentTarget).get('email') || '')
-                  setNews({ status: 'saving', message: '' })
-                  try {
-                    const data = await subscribeNewsletter(email)
-                    setNews({
-                      status: 'done',
-                      message: data.already
-                        ? 'This email is already on the list.'
-                        : 'You’re on the list. We’ll send product updates only.',
-                    })
-                  } catch (err) {
-                    setNews({ status: 'error', message: err.message || 'Could not save that email. Try again.' })
-                  }
-                }}
-              >
-                <input type="email" name="email" placeholder="Enter your email" required aria-label="Email" disabled={news.status === 'saving'} />
-                <button type="submit" aria-label="Subscribe" disabled={news.status === 'saving'}>→</button>
-              </form>
-            )}
-            {news.status === 'error' ? <p className="lp-news-msg error" role="alert">{news.message}</p> : null}
-          </div>
-        </div>
-        <div className="lp-foot-bottom">
-          <div className="lp-shell lp-foot-bottom-inner">
-            <p>© {new Date().getFullYear()} Mailtix</p>
-            <p className="lp-fine">Open detection is approximate. Disclose tracking when required.</p>
-          </div>
-        </div>
-        <div className="lp-gmail-wave" aria-hidden="true" />
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

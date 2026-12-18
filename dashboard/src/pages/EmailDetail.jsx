@@ -12,7 +12,7 @@ function UpgradeCard({ title, body }) {
     <div className="upgrade-card">
       <h3>{title}</h3>
       <p>{body}</p>
-      <a href="/plans" className="btn upgrade" onClick={(e) => { e.preventDefault(); navigate('/plans') }}>
+      <a href="/pricing" className="btn upgrade" onClick={(e) => { e.preventDefault(); navigate('/pricing') }}>
         Upgrade to Pro
       </a>
       <div className="muted small">Who opened · open counts · link clicks</div>
@@ -159,7 +159,7 @@ export default function EmailDetail({ id, from, onUnauthorized }) {
                 <button
                   type="button"
                   className={`dstat dstat-btn ${pro && hasClicks ? 'on' : ''}`}
-                  onClick={() => navigate(pro ? '/link-tracking' : '/plans')}
+                  onClick={() => navigate(pro ? '/link-tracking' : '/pricing')}
                 >
                   <span className="dstat-ico" aria-hidden="true">🔗</span>
                   <div>
@@ -179,7 +179,7 @@ export default function EmailDetail({ id, from, onUnauthorized }) {
 
                 <div className="dstat-side">
                   {pro ? <StatusBadge status={email.status} /> : (
-                    <button type="button" className="btn upgrade" onClick={() => navigate('/plans')}>
+                    <button type="button" className="btn upgrade" onClick={() => navigate('/pricing')}>
                       Upgrade to Pro
                     </button>
                   )}

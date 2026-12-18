@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 
-// Tiny History-API router (no dependency): /, /getting-started, /pricing, /plans
+// Tiny History-API router (no dependency): /, /about, /privacy, /contact, /getting-started, /pricing, /plans
 
 export function navigate(path, { replace = false } = {}) {
   const next = String(path || '')
   window.history[replace ? 'replaceState' : 'pushState']({}, '', next)
   window.dispatchEvent(new PopStateEvent('popstate'))
-  // Same-page #section links keep browser scroll; every other route starts at the top.
-  if (!next.startsWith('#')) window.scrollTo(0, 0)
+  // Hash targets (for example /#features) keep their own scroll. Every other route starts at the top.
+  if (!next.includes('#')) window.scrollTo(0, 0)
 }
 
 export function useLocation() {
@@ -16,8 +16,8 @@ export function useLocation() {
   useEffect(() => {
     const onPop = () => {
       setLoc(read())
-      // Back / forward also lands at the top of the new page.
       if (!window.location.hash) window.scrollTo(0, 0)
+      else document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)

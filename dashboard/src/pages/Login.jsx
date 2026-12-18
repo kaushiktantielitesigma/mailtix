@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { navigate } from '../router.js'
+import { go } from '../components/SiteChrome.jsx'
 import BrandLogo from '../components/BrandLogo.jsx'
 import BrandHeader from '../components/BrandHeader.jsx'
 import GoogleButton from '../components/GoogleButton.jsx'
@@ -11,9 +12,9 @@ export default function Login() {
     <div className="mk-page auth-page">
       <BrandHeader
         right={(
-          <button type="button" className="auth-top-link" onClick={() => navigate('/getting-started')}>
+          <a href="/getting-started" className="lp-btn lp-btn-sm" onClick={go('/getting-started')}>
             Create account
-          </button>
+          </a>
         )}
       />
       <main className="auth-main">
@@ -37,6 +38,11 @@ export default function Login() {
             <button type="button" className="auth-link subtle" onClick={() => navigate('/')}>
               ← Back to home
             </button>
+            <nav className="auth-legal-inline" aria-label="Company">
+              <a href="/about" onClick={go('/about')}>About</a>
+              <a href="/privacy" onClick={go('/privacy')}>Privacy</a>
+              <a href="/contact" onClick={go('/contact')}>Contact</a>
+            </nav>
           </div>
         </div>
       </main>

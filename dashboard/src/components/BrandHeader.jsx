@@ -1,23 +1,8 @@
-import { navigate } from '../router.js'
-import BrandLogo from './BrandLogo.jsx'
+import { SiteHeader } from './SiteChrome.jsx'
 
 /** Onboarding pages pass home={false} so the logo does not jump into the dashboard mid-flow. */
 export default function BrandHeader({ right, home = true }) {
-  return (
-    <header className="mk-header">
-      <a
-        href={home ? '/' : undefined}
-        className="brand-link"
-        onClick={(e) => {
-          e.preventDefault()
-          if (home) navigate('/')
-        }}
-      >
-        <BrandLogo variant="full" size="md" />
-      </a>
-      <div>{right}</div>
-    </header>
-  )
+  return <SiteHeader home={home} right={right} />
 }
 
 export const StepDots = ({ step }) => (

@@ -1,18 +1,14 @@
 import { useEffect, useState } from 'react'
-import { fetchBillingStatus, getAuth, startProCheckout } from '../services/api.js'
+import { fetchBillingStatus, getAuth, selectPlan, startProCheckout } from '../services/api.js'
 import { navigate } from '../router.js'
-import BrandLogo from '../components/BrandLogo.jsx'
+import { SiteHeader } from '../components/SiteChrome.jsx'
 import { BILLING, COMPARE, PLAN_NOTE, PLANS, proPriceFor } from '../planData.js'
 import { usePlan } from '../plan.js'
+import { sendAuthToExtension } from '../services/extensionBridge.js'
 
 const START = '/getting-started'
 const DASH = '/latest-activity'
 const LOGIN = '/login'
-
-const Cell = ({ v }) =>
-  v === true ? <span className="pp-yes">✓</span>
-    : v === 'soon' ? <span className="pp-soon">Soon</span>
-    : <span className="pp-no">–</span>
 
 function go(path) {
   return (e) => {
@@ -21,6 +17,11 @@ function go(path) {
     navigate(path)
   }
 }
+
+const Cell = ({ v }) =>
+  v === true ? <span className="pp-yes">✓</span>
+    : v === 'soon' ? <span className="pp-soon">Soon</span>
+    : <span className="pp-no">–</span>
 
 export default function PlansPage() {
   const auth = getAuth()
@@ -65,34 +66,33 @@ export default function PlansPage() {
     }
   }
 
+  const startFree = async () => {
+    if (!signedIn) {
+      navigate(START)
+      return
+    }
+    if (auth.onboarded) {
+      navigate(DASH)
+      return
+    }
+    setError('')
+    setBusy(true)
+    try {
+      const next = await selectPlan('free')
+      sendAuthToExtension(next, { welcome: true })
+      navigate(DASH, { replace: true })
+    } catch (e) {
+      setError(e.message || 'Could not activate the Free plan')
+      setBusy(false)
+    }
+  }
+
   const period = BILLING.find((b) => b.id === billing) || BILLING[2]
   const pro = proPriceFor(billing)
 
   return (
     <div className="pp">
-      <header className="pp-nav">
-        <div className="pp-shell pp-nav-inner">
-          <a href={signedIn ? DASH : '/'} className="pp-brand" onClick={go(signedIn ? DASH : '/')}>
-            <BrandLogo variant="full" size="md" tone="dark" className="pp-logo-full" />
-          </a>
-          <nav>
-            {signedIn ? (
-              <>
-                <a href={DASH} onClick={go(DASH)}>Dashboard</a>
-                <span className="pp-pill">{current === 'free' ? 'Free' : current}</span>
-              </>
-            ) : (
-              <>
-                <a href="/" onClick={go('/')}>Home</a>
-                <a href="/login" className="pp-nav-login" onClick={go('/login')}>Log in</a>
-                <a href={START} className="pp-btn" onClick={go(START)}>
-                  Get Started Free <span aria-hidden="true">→</span>
-                </a>
-              </>
-            )}
-          </nav>
-        </div>
-      </header>
+      <SiteHeader active="plans" />
 
       <section className="pp-hero">
         <div className="pp-hero-grid" aria-hidden="true" />
@@ -123,7 +123,7 @@ export default function PlansPage() {
 
       <section className="pp-shell pp-cards">
         {PLANS.map((p) => {
-          const mine = signedIn && p.id === current
+          const mine = signedIn && auth.onboarded && p.id === current
           const isPro = p.id === 'pro'
           const live = isPro ? whopOn : p.available
           const priceMain = isPro ? pro.amount : p.price
@@ -152,6 +152,10 @@ export default function PlansPage() {
                 ) : isPro ? (
                   <button type="button" className="pp-btn block" disabled={busy || (!whopOn && signedIn)} onClick={checkout}>
                     {!signedIn ? 'Log in to upgrade' : busy ? 'Redirecting…' : whopOn ? `Get Pro — ${pro.amount}` : 'Checkout coming soon'}
+                  </button>
+                ) : signedIn && !auth.onboarded ? (
+                  <button type="button" className="pp-btn block" disabled={busy} onClick={startFree}>
+                    {busy ? 'Setting up your account…' : p.cta}
                   </button>
                 ) : (
                   <a
@@ -225,6 +229,9 @@ export default function PlansPage() {
       <footer className="pp-foot">
         <div className="pp-shell pp-foot-inner">
           <span>© {new Date().getFullYear()} Mailtix</span>
+          <a href="/about" onClick={go('/about')}>About us</a>
+          <a href="/privacy" onClick={go('/privacy')}>Privacy policy</a>
+          <a href="/contact" onClick={go('/contact')}>Contact us</a>
           <a href={signedIn ? DASH : '/'} onClick={go(signedIn ? DASH : '/')}>
             {signedIn ? 'Dashboard' : 'Home'}
           </a>

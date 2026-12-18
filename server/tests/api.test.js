@@ -1,14 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
-import mongoose from 'mongoose'
-import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../src/app.js'
 import { connectDb, disconnectDb } from '../src/config/db.js'
 import Tracking from '../src/models/Tracking.js'
 import OpenEvent from '../src/models/OpenEvent.js'
+import User from '../src/models/User.js'
 import { hashTrackingToken } from '../src/services/token.service.js'
 
-let mongod
 let app
 
 async function signup(email) {
@@ -21,18 +19,16 @@ const createTracking = (token, body = { recipient: 'a@b.com', subject: 'Hello' }
   request(app).post('/api/tracking').set('Authorization', `Bearer ${token}`).send(body)
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create()
-  await connectDb(mongod.getUri('mailpulse_test'))
+  await connectDb()
   app = createApp()
 })
 
 afterAll(async () => {
   await disconnectDb()
-  await mongod?.stop()
 })
 
 beforeEach(async () => {
-  await Promise.all([Tracking.deleteMany({}), OpenEvent.deleteMany({}), mongoose.model('User').deleteMany({})])
+  await Promise.all([Tracking.deleteMany({}), OpenEvent.deleteMany({}), User.deleteMany({})])
 })
 
 describe('auth', () => {
