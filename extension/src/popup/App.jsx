@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DASHBOARD_URL, clearAuth, getAuth, getOverview } from '../shared/api.js'
 import { timeAgo } from '../shared/format.js'
-import Logo from '../shared/Logo.jsx'
+import Logo, { extensionAsset } from '../shared/Logo.jsx'
 import OpenLine from '../shared/OpenLine.jsx'
 
 const ONBOARDING_URL = `${DASHBOARD_URL}/getting-started?source=extension`
@@ -54,8 +54,7 @@ export default function App() {
     <div className="app">
       <div className="top">
         <h1>
-          <Logo width={32} className="logo-img" />
-          MailPulse
+          <img src={extensionAsset('logo.png')} alt="Mailtix" className="brand-lockup" />
         </h1>
         {auth && (
           <button className="btn small" onClick={() => openTab(DASHBOARD_URL)}>
@@ -69,7 +68,7 @@ export default function App() {
           <div className="signin-card">
             <Logo width={48} />
             <b>Sign in required</b>
-            <p className="muted">MailPulse is installed, but you need to connect Gmail to start tracking your emails.</p>
+            <p className="muted">Mailtix is installed, but you need to connect Gmail to start tracking your emails.</p>
             <button className="btn black" onClick={() => openTab(ONBOARDING_URL)}>Connect Gmail</button>
           </div>
         ) : (
@@ -79,7 +78,7 @@ export default function App() {
             {stats && (
               <div className="stats">
                 <div><b>{stats.total}</b><span>Tracked</span></div>
-                <div className="accent"><b>{stats.opened}</b><span>Opens detected</span></div>
+                <div className="accent"><b>{stats.opened}</b><span>Opens</span></div>
                 <div><b>{stats.openRate}%</b><span>Open rate</span></div>
                 <div><b>{stats.totalClicks ?? 0}</b><span>Link clicks</span></div>
               </div>
@@ -87,13 +86,22 @@ export default function App() {
 
             <div className="section">Latest activity</div>
             <ul className="activity">
-              {overview && overview.activity.length === 0 && <li className="empty">No opens detected yet.</li>}
+              {overview && overview.activity.length === 0 && (
+                <li className="empty">No opens yet — send a tracked email to see activity here.</li>
+              )}
               {overview?.activity.slice(0, 5).map((a) => (
                 <li key={a.id}>
-                  <span className="avatar">{(a.recipient || '?').replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase() || '?'}</span>
+                  <span className="avatar">{(a.recipientName || a.recipient || '?').replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase() || '?'}</span>
                   <div className="grow">
                     <div className="line"><OpenLine item={a} /></div>
-                    <div className="sub">{a.subject || '(no subject)'} · {timeAgo(a.lastOpenedAt)}{a.openCount > 1 ? ` · ${a.openCount} opens` : ''}{a.clickCount > 0 ? ` · ${a.clickCount} click${a.clickCount > 1 ? 's' : ''}` : ''}</div>
+                    <div className="sub">{a.subject || '(no subject)'}</div>
+                    <div className="meta-row">
+                      <span className="time">{timeAgo(a.lastOpenedAt)}</span>
+                      {a.openCount > 1 && <span className="chip">{a.openCount} opens</span>}
+                      {a.clickCount > 0 && (
+                        <span className="chip click">{a.clickCount} click{a.clickCount > 1 ? 's' : ''}</span>
+                      )}
+                    </div>
                   </div>
                 </li>
               ))}
@@ -103,7 +111,7 @@ export default function App() {
               <label className="row">Track new emails by default
                 <span className="switch"><input type="checkbox" checked={settings.trackByDefault} onChange={(e) => setSetting('trackByDefault', e.target.checked)} /><span className="slider" /></span>
               </label>
-              <label className="row">Show MailPulse button in Gmail
+              <label className="row">Show Mailtix button in Gmail
                 <span className="switch"><input type="checkbox" checked={settings.showWidget} onChange={(e) => setSetting('showWidget', e.target.checked)} /><span className="slider" /></span>
               </label>
             </div>
@@ -113,7 +121,7 @@ export default function App() {
         )}
 
         <p className="note">
-          “Open detected” means the email’s tracking image was requested. It is an approximate signal, not proof that a person read the email: images can be blocked, cached or preloaded by mail clients and scanners. MailPulse never adds a promotional signature to your emails.
+          Opens are approximate — based on the tracking image loading. Mailtix never adds a signature to your emails.
         </p>
       </div>
     </div>

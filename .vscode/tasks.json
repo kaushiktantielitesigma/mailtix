@@ -1,0 +1,28 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Run dashboard",
+			"type": "shell",
+			"command": "npm run dev:dashboard",
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Build dashboard",
+			"type": "shell",
+			"command": "npm run build -w dashboard",
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			]
+		},
+		{
+			"label": "Rebuild dashboard",
+			"type": "shell",
+			"command": "npm run build -w dashboard",
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { navigate } from '../router.js'
-import { getAuth } from '../services/api.js'
+import { refreshSession } from '../services/api.js'
 import { getExtensionSettings, setExtensionSettings } from '../services/extensionBridge.js'
 import { getUiPrefs, setUiPrefs } from '../uiPrefs.js'
-import { PLANS } from '../planData.js'
+import { PLAN_NOTE, PLANS } from '../planData.js'
+import { usePlan } from '../plan.js'
 
 const HOURS = [6, 12, 24, 48, 72]
 const DEFAULT_PREFS = { firstOpen: true, notOpened: false, notOpenedHours: 24, multipleOpens: false, reopened: false, linkClicks: true }
@@ -17,7 +18,7 @@ const TABS = [
 function goPlans(e) {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return
   e.preventDefault()
-  navigate('/plans')
+  navigate('/pricing')
 }
 
 function AppearRow({ label, hint, checked, disabled, onChange, preview, extra, dim }) {
@@ -42,7 +43,7 @@ function AppearRow({ label, hint, checked, disabled, onChange, preview, extra, d
 function ComposePreview({ on }) {
   return (
     <span className={`gp-pill${on ? ' on' : ''}`}>
-      <span>✓✓</span> MailPulse <i />
+      <span>✓✓</span> Mailtix <i />
     </span>
   )
 }
@@ -59,7 +60,7 @@ function MarksPreview() {
 function ButtonPreview() {
   return (
     <span className="gp-fab">
-      <img src="/logo/mailpulse-logo.png" alt="" width={28} height={28} />
+      <img src="/logo/extension_icon.png" alt="" width={28} height={28} />
     </span>
   )
 }
@@ -76,10 +77,24 @@ function NoteCard({ title, line, tone = 'open' }) {
   )
 }
 
+/** Same card as the open alert: name, count, first open, timeline. */
+function OpenAlertCard() {
+  return (
+    <span className="gp-open">
+      <b>Jordan Lee opened your email.</b>
+      <span>Opened 2 times.</span>
+      <span>First open 4 minutes after you sent it.</span>
+      <em>See the timeline</em>
+    </span>
+  )
+}
+
 export default function Settings({ tab = 'gmail' }) {
   const [ui, setUi] = useState(getUiPrefs)
   const [ext, setExt] = useState(null)
   const [looking, setLooking] = useState(true)
+  const plan = usePlan()
+  const [checkoutNote, setCheckoutNote] = useState('')
 
   useEffect(() => {
     let gone = false
@@ -97,6 +112,36 @@ export default function Settings({ tab = 'gmail' }) {
         })
       }
     })
+    return () => { gone = true }
+  }, [])
+
+  // After Whop redirect (?checkout=success), poll /me until plan flips to pro (webhook lag).
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('checkout') !== 'success') return undefined
+    setCheckoutNote('Checking payment with Whop…')
+    let gone = false
+    let tries = 0
+    const tick = async () => {
+      try {
+        const next = await refreshSession()
+        if (gone) return
+        if (String(next?.plan || '').toLowerCase() === 'pro') {
+          setCheckoutNote('You’re on Pro. Thanks for upgrading!')
+          params.delete('checkout')
+          const qs = params.toString()
+          window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
+          return
+        }
+      } catch {
+        /* keep polling */
+      }
+      tries += 1
+      if (!gone && tries < 12) setTimeout(tick, 2500)
+      else if (!gone) setCheckoutNote('Whop did not confirm this payment, so your plan was not changed.')
+    }
+    tick()
     return () => { gone = true }
   }, [])
 
@@ -124,7 +169,7 @@ export default function Settings({ tab = 'gmail' }) {
   const on = (key) => !!ext && ext[key] !== false
   const dim = (checked) => !!ext && !checked
   const section = TABS.some(([id]) => id === tab) ? tab : 'gmail'
-  const currentPlan = getAuth()?.plan || 'free'
+  const currentPlan = plan || 'free'
   const activePlan = PLANS.find((p) => p.id === currentPlan) || PLANS[0]
 
   return (
@@ -150,12 +195,12 @@ export default function Settings({ tab = 'gmail' }) {
 
       {section === 'gmail' && (
         <section className="appear">
-          <h2>What MailPulse shows in Gmail</h2>
+          <h2>What Mailtix shows in Gmail</h2>
           <p className="muted small">Turn a row off to hide that piece inside Gmail. The preview on the right is what the switch controls.</p>
           {looking && <p className="muted small">Checking the extension…</p>}
-          {!looking && !ext && <p className="note">The MailPulse extension is not active on this page, so these switches cannot change Gmail yet. Reload the extension, then refresh.</p>}
+          {!looking && !ext && <p className="note">The Mailtix extension is not active on this page, so these switches cannot change Gmail yet. Reload the extension, then refresh.</p>}
           <AppearRow
-            label="Compose window: MailPulse switch"
+            label="Compose window: Mailtix switch"
             hint="One switch next to Send in Gmail. Off hides it; new emails then follow the start setting."
             checked={on('showComposeToggle')}
             disabled={locked}
@@ -187,7 +232,7 @@ export default function Settings({ tab = 'gmail' }) {
             preview={<MarksPreview />}
           />
           <AppearRow
-            label="Floating MailPulse button"
+            label="Floating Mailtix button"
             hint="The button in the corner of Gmail that opens your latest activity."
             checked={on('showWidget')}
             disabled={locked}
@@ -202,7 +247,7 @@ export default function Settings({ tab = 'gmail' }) {
             disabled={locked}
             dim={dim(on('showGmailToast'))}
             onChange={(v) => saveExt({ showGmailToast: v })}
-            preview={<NoteCard title="Open detected" line="alex may have opened “Proposal”" />}
+            preview={<OpenAlertCard />}
           />
         </section>
       )}
@@ -211,7 +256,7 @@ export default function Settings({ tab = 'gmail' }) {
         <section className="appear">
           <h2>What Chrome tells you about an email</h2>
           <p className="muted small">These are the desktop alerts, not something drawn inside the email. Each one fires once per email.</p>
-          {!looking && !ext && <p className="note">Reload the MailPulse extension, then refresh this page, to change these.</p>}
+          {!looking && !ext && <p className="note">Reload the Mailtix extension, then refresh this page, to change these.</p>}
           <AppearRow
             label="First open"
             hint="When an email’s tracking image is requested for the first time."
@@ -219,7 +264,7 @@ export default function Settings({ tab = 'gmail' }) {
             disabled={locked}
             dim={!!ext && !ext.notifPrefs.firstOpen}
             onChange={(v) => setPref('firstOpen', v)}
-            preview={<NoteCard title="Open detected" line="alex may have opened “Proposal”" />}
+            preview={<OpenAlertCard />}
           />
           <AppearRow
             label="Not opened yet"
@@ -324,10 +369,13 @@ export default function Settings({ tab = 'gmail' }) {
             </div>
 
             <div className="plan-current-actions">
-              <a href="/plans" className="btn plan-update-btn" onClick={goPlans}>
-                Update plan
+              <a href="/pricing" className="btn plan-update-btn" onClick={goPlans}>
+                {currentPlan === 'pro' ? 'Change billing' : 'Upgrade to Pro'}
               </a>
-              <p className="muted small">Link click tracking is on Pro. Compare plans anytime.</p>
+              {checkoutNote && (
+                <p className="muted small" style={{ color: '#0f766e' }}>{checkoutNote}</p>
+              )}
+              <p className="muted small">{PLAN_NOTE}</p>
             </div>
           </div>
         </section>

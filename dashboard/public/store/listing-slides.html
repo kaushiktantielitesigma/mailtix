@@ -1,0 +1,317 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Mailtix store slides</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: #071426; }
+    .slide {
+      width: 1280px;
+      height: 800px;
+      overflow: hidden;
+      position: relative;
+      background:
+        radial-gradient(900px 420px at 50% 0%, rgba(26, 86, 219, 0.28), transparent 70%),
+        #071426;
+      color: #fff;
+      font-family: "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 52px 80px 0;
+    }
+    h1 {
+      margin: 0;
+      font-size: 52px;
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+      font-weight: 800;
+      text-align: center;
+    }
+    .sub {
+      margin: 14px 0 0;
+      color: #b7c6dc;
+      font-size: 22px;
+      font-weight: 500;
+      text-align: center;
+    }
+    .stage { margin-top: 36px; }
+    .logo {
+      position: absolute;
+      right: 44px;
+      bottom: 28px;
+      height: 40px;
+      width: auto;
+    }
+    .card {
+      background: #fff;
+      color: #0f172a;
+      border-radius: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .gmail {
+      width: 860px;
+      display: flex;
+      overflow: hidden;
+      height: 430px;
+    }
+    .side {
+      width: 210px;
+      background: #f8fafc;
+      border-right: 1px solid #e6edf5;
+      padding: 18px 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      color: #334155;
+      margin: 0 6px 16px;
+    }
+    .compose {
+      background: #dbeafe;
+      color: #1e3a8a;
+      border-radius: 16px;
+      padding: 12px 16px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .nav-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      color: #475569;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .nav-item.on { background: #dbeafe; color: #1d4ed8; }
+    .list { flex: 1; padding: 8px 0; }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 22px;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 16px;
+    }
+    .row strong { font-weight: 700; }
+    .row .who { width: 176px; }
+    .row .subj { color: #64748b; flex: 1; }
+    .row.hot { background: #eff6ff; }
+    .ticks { width: 28px; height: 14px; flex: none; }
+    .pop {
+      position: absolute;
+      left: 560px;
+      top: 318px;
+      width: 390px;
+      padding: 18px 20px 16px;
+    }
+    .pop h2 { margin: 0 0 10px; font-size: 18px; }
+    .pop p { margin: 0 0 8px; color: #475569; font-size: 15px; }
+    .pop a { color: #1a56db; font-weight: 700; font-size: 15px; text-decoration: none; }
+    .notify-frame {
+      width: 720px;
+      height: 360px;
+      background: #122033;
+      border-radius: 22px;
+      border: 1px solid #24344c;
+      position: relative;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+    }
+    .dots { display: flex; gap: 6px; padding: 16px 18px; }
+    .dots i { width: 9px; height: 9px; border-radius: 50%; background: #3d4f68; display: block; }
+    .toast {
+      position: absolute;
+      left: 70px;
+      right: 70px;
+      top: 110px;
+      background: #fff;
+      color: #0f172a;
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+    }
+    .toast img { width: 44px; height: 44px; border-radius: 10px; }
+    .toast b { display: block; font-size: 18px; margin-top: 2px; }
+    .toast span { color: #64748b; font-size: 14px; }
+    .toast .when { margin-left: auto; color: #94a3b8; font-size: 13px; }
+    .pills { position: absolute; left: 0; right: 0; bottom: 28px; display: flex; justify-content: center; gap: 10px; }
+    .pills span {
+      border: 1px solid #3d4f68;
+      color: #dbe7f5;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .people { width: 780px; padding: 8px 8px 12px; }
+    .people h2 { margin: 16px 22px 6px; font-size: 18px; }
+    .person {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 22px;
+      font-size: 16px;
+    }
+    .avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: #dbeafe; color: #1d4ed8;
+      display: grid; place-items: center; font-weight: 800; flex: none;
+    }
+    .person .meta { color: #64748b; margin-left: auto; font-size: 14px; }
+    .person.wait .avatar { background: #f1f5f9; color: #94a3b8; }
+
+    .history { width: 860px; display: flex; min-height: 420px; overflow: hidden; }
+    .history .left { width: 280px; background: #f8fafc; padding: 22px; border-right: 1px solid #e6edf5; }
+    .kicker { color: #94a3b8; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }
+    .history h2 { margin: 8px 0 18px; font-size: 22px; }
+    .chip { display: inline-block; background: #e2e8f0; border-radius: 999px; padding: 4px 10px; margin: 4px 4px 0 0; font-size: 13px; font-weight: 600; }
+    .stat { margin-top: 16px; color: #334155; font-weight: 650; }
+    .history .right { flex: 1; padding: 22px 8px; }
+    .event { display: flex; align-items: center; gap: 10px; padding: 11px 18px; font-size: 15px; }
+    .event .ago { margin-left: auto; color: #94a3b8; font-size: 13px; }
+
+    .links { width: 640px; padding: 26px 32px 18px; position: relative; }
+    .links h2 { margin: 0 0 6px; font-size: 18px; }
+    .links .to { color: #64748b; margin-bottom: 18px; }
+    .bar { height: 10px; background: #eef2f7; border-radius: 99px; margin: 10px 0; }
+    .link { color: #1a56db; font-weight: 700; margin-top: 16px; }
+    .float {
+      position: absolute;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      padding: 12px 14px;
+      color: #0f172a;
+      width: 180px;
+    }
+    .float b { display: block; }
+    .float span { color: #64748b; font-size: 13px; }
+    .f1 { left: -150px; top: 90px; }
+    .f2 { right: -160px; top: 210px; }
+  </style>
+</head>
+<body>
+  <section class="slide">
+    <h1>Seen ticks, right inside Gmail</h1>
+    <p class="sub">One tick means tracked. Two blue ticks mean it was opened.</p>
+    <div class="stage" style="position:relative">
+      <div class="card gmail">
+        <div class="side">
+          <div class="brand"><img src="/logo/extension_icon.png" alt="" width="22" height="22" /> Gmail</div>
+          <div class="compose">Compose</div>
+          <div class="nav-item">Inbox</div>
+          <div class="nav-item on">Sent</div>
+          <div class="nav-item">Drafts</div>
+        </div>
+        <div class="list">
+          <div class="row"><span class="ticks" data-open="1"></span><span class="who"><strong>To: Alex Carter</strong></span><span class="subj">Proposal follow-up</span></div>
+          <div class="row hot"><span class="ticks" data-open="1"></span><span class="who"><strong>To: Jordan Lee</strong></span><span class="subj">Intro — 2 opens</span></div>
+          <div class="row"><span class="ticks" data-open="0"></span><span class="who"><strong>To: Sam Rivera</strong></span><span class="subj">Q1 recap</span></div>
+          <div class="row"><span class="ticks" data-open="1"></span><span class="who"><strong>To: Riley Brooks</strong></span><span class="subj">Contract draft</span></div>
+          <div class="row"><span class="ticks" data-open="0"></span><span class="who"><strong>To: Casey Nguyen</strong></span><span class="subj">Meeting notes</span></div>
+        </div>
+      </div>
+      <div class="card pop">
+        <h2>Jordan Lee opened your email.</h2>
+        <p>Opened 2 times.</p>
+        <p>First open 4 minutes after you sent it.</p>
+        <a href="#">See the timeline</a>
+      </div>
+    </div>
+    <img class="logo" src="/logo/logo-on-dark.png" alt="Mailtix" />
+  </section>
+
+  <section class="slide">
+    <h1>Know the moment it is opened</h1>
+    <p class="sub">A real-time alert, without leaving your desk.</p>
+    <div class="stage notify-frame">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="toast">
+        <img src="/logo/extension_icon.png" alt="" />
+        <div>
+          <div style="font-weight:700">Mailtix</div>
+          <b>Alex Carter opened your email</b>
+          <span>First open, 4 minutes after you sent it.</span>
+        </div>
+        <div class="when">now</div>
+      </div>
+      <div class="pills"><span>Desktop</span><span>Inside Gmail</span></div>
+    </div>
+    <img class="logo" src="/logo/logo-on-dark.png" alt="Mailtix" />
+  </section>
+
+  <section class="slide">
+    <h1>See who opened a group email</h1>
+    <p class="sub">Each person gets their own tick. Not just the thread as a whole.</p>
+    <div class="stage card people">
+      <h2>To: Sales standup — 4 people</h2>
+      <div class="person"><span class="avatar">A</span><div><strong>Alex Carter</strong><div style="color:#64748b;font-size:13px">Opened</div></div><span class="ticks" data-open="1"></span><span class="meta">2 opens · 1h ago</span></div>
+      <div class="person"><span class="avatar">J</span><div><strong>Jordan Lee</strong><div style="color:#64748b;font-size:13px">Opened</div></div><span class="ticks" data-open="1"></span><span class="meta">1 open · 3h ago</span></div>
+      <div class="person wait"><span class="avatar">S</span><div><strong>Sam Rivera</strong><div style="color:#94a3b8;font-size:13px">Not opened yet</div></div><span class="ticks" data-open="0"></span><span class="meta">Tracked</span></div>
+      <div class="person"><span class="avatar">R</span><div><strong>Riley Brooks</strong><div style="color:#64748b;font-size:13px">Opened</div></div><span class="ticks" data-open="1"></span><span class="meta">1 open · yesterday</span></div>
+    </div>
+    <img class="logo" src="/logo/logo-on-dark.png" alt="Mailtix" />
+  </section>
+
+  <section class="slide">
+    <h1>The full open timeline</h1>
+    <p class="sub">Every open and every link click, in order.</p>
+    <div class="stage card history">
+      <div class="left">
+        <div class="kicker">EMAIL</div>
+        <h2>Quarterly proposal</h2>
+        <div class="kicker">PEOPLE</div>
+        <div style="margin-top:8px"><span class="chip">Alex Carter</span><span class="chip">Jordan Lee</span></div>
+        <div class="stat">5 opens</div>
+        <div class="stat">2 link clicks</div>
+      </div>
+      <div class="right">
+        <div class="kicker" style="padding:0 18px 8px">TIMELINE</div>
+        <div class="event"><span class="ticks" data-open="1"></span> Opened by Alex Carter <span class="ago">2h ago</span></div>
+        <div class="event"><span class="ticks" data-open="1"></span> Clicked the pricing link · Alex <span class="ago">2h ago</span></div>
+        <div class="event"><span class="ticks" data-open="1"></span> Opened by Jordan Lee <span class="ago">3h ago</span></div>
+        <div class="event"><span class="ticks" data-open="1"></span> Clicked the calendar link · Jordan <span class="ago">yesterday</span></div>
+        <div class="event"><span class="ticks" data-open="1"></span> Opened by Alex Carter <span class="ago">yesterday</span></div>
+      </div>
+    </div>
+    <img class="logo" src="/logo/logo-on-dark.png" alt="Mailtix" />
+  </section>
+
+  <section class="slide">
+    <h1>See every link they click</h1>
+    <p class="sub">Which link, who clicked it, and when.</p>
+    <div class="stage" style="position:relative">
+      <div class="card links">
+        <h2>Subject: Quarterly proposal</h2>
+        <div class="to">To: Alex Carter</div>
+        <div class="bar" style="width:92%"></div>
+        <div class="bar" style="width:80%"></div>
+        <div class="link">pricing page</div>
+        <div class="bar" style="width:70%"></div>
+        <div class="link">calendar link</div>
+        <div class="bar" style="width:60%"></div>
+      </div>
+      <div class="card float f1"><b>pricing page</b><span>2 clicks · 14:20</span></div>
+      <div class="card float f2"><b>calendar link</b><span>1 click · yesterday</span></div>
+    </div>
+    <img class="logo" src="/logo/logo-on-dark.png" alt="Mailtix" />
+  </section>
+  <script>
+    const CHECK = 'M1.8 4.3 4.8 9.4 11.4 1.8'
+    document.querySelectorAll('.ticks').forEach((el) => {
+      const open = el.dataset.open === '1'
+      const color = open ? '#3b82f6' : '#c4c5c5'
+      const stroke = `fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"`
+      const second = open ? `<path d="${CHECK}" transform="translate(7.2 0)" ${stroke}/>` : ''
+      const box = open ? '0 0 21 11' : '0 0 13.6 11'
+      el.innerHTML = `<svg viewBox="${box}" width="${open ? 22 : 14}" height="12"><path d="${CHECK}" ${stroke}/>${second}</svg>`
+    })
+  </script>
+</body>
+</html>

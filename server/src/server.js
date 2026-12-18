@@ -4,16 +4,16 @@ import { createApp } from './app.js'
 import { startTunnel } from './services/tunnel.service.js'
 
 try {
-  await connectDb(config.mongoUri)
-  console.log('MongoDB connected')
+  await connectDb()
+  console.log('Firestore connected')
 } catch (err) {
-  console.error(`Could not connect to MongoDB at ${config.mongoUri}: ${err.message}`)
-  console.error('Start MongoDB locally or set MONGODB_URI (e.g. a MongoDB Atlas connection string).')
+  console.error(`Could not connect to Firestore: ${err.message}`)
+  console.error('Set FIREBASE_PROJECT_ID and a service account (FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY), or FIRESTORE_EMULATOR_HOST.')
   process.exit(1)
 }
 
 createApp().listen(config.port, async () => {
-  console.log(`MailPulse API on http://localhost:${config.port}`)
+  console.log(`Mailtix API on http://localhost:${config.port}`)
 
   if (config.useTunnel) {
     try {

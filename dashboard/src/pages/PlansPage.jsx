@@ -1,16 +1,14 @@
-import { useEffect } from 'react'
-import { getAuth } from '../services/api.js'
+import { useEffect, useState } from 'react'
+import { fetchBillingStatus, getAuth, selectPlan, startProCheckout } from '../services/api.js'
 import { navigate } from '../router.js'
-import BrandLogo from '../components/BrandLogo.jsx'
-import { COMPARE, PLAN_NOTE, PLANS } from '../planData.js'
+import { SiteHeader } from '../components/SiteChrome.jsx'
+import { BILLING, COMPARE, PLAN_NOTE, PLANS, proPriceFor } from '../planData.js'
+import { usePlan } from '../plan.js'
+import { sendAuthToExtension } from '../services/extensionBridge.js'
 
 const START = '/getting-started'
 const DASH = '/latest-activity'
-
-const Cell = ({ v }) =>
-  v === true ? <span className="pp-yes">✓</span>
-    : v === 'soon' ? <span className="pp-soon">Soon</span>
-    : <span className="pp-no">–</span>
+const LOGIN = '/login'
 
 function go(path) {
   return (e) => {
@@ -20,88 +18,173 @@ function go(path) {
   }
 }
 
+const Cell = ({ v }) =>
+  v === true ? <span className="pp-yes">✓</span>
+    : v === 'soon' ? <span className="pp-soon">Soon</span>
+    : <span className="pp-no">–</span>
+
 export default function PlansPage() {
   const auth = getAuth()
-  const current = (auth?.plan || 'free').toLowerCase()
+  const current = usePlan()
   const signedIn = !!auth?.token
+  const [billing, setBilling] = useState('yearly')
+  const [whopOn, setWhopOn] = useState(false)
+  const [periods, setPeriods] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    document.title = 'Plans & pricing — MailPulse'
-    return () => { document.title = 'MailPulse' }
+    document.title = 'Plans & pricing — Mailtix'
+    fetchBillingStatus()
+      .then((s) => {
+        setWhopOn(!!s.configured)
+        setPeriods(s.periods || [])
+        if (s.periods?.includes('yearly')) setBilling('yearly')
+        else if (s.periods?.length) setBilling(s.periods[0])
+      })
+      .catch(() => setWhopOn(false))
+    return () => { document.title = 'Mailtix' }
   }, [])
+
+  const checkout = async () => {
+    setError('')
+    if (!signedIn) {
+      navigate(LOGIN)
+      return
+    }
+    if (!whopOn) {
+      setError('Pro checkout is not live yet. Paste WHOP_CHECKOUT_* links in server .env and restart.')
+      return
+    }
+    setBusy(true)
+    try {
+      const { purchaseUrl } = await startProCheckout(billing)
+      window.location.assign(purchaseUrl)
+    } catch (e) {
+      setError(e.message || 'Checkout failed')
+      setBusy(false)
+    }
+  }
+
+  const startFree = async () => {
+    if (!signedIn) {
+      navigate(START)
+      return
+    }
+    if (auth.onboarded) {
+      navigate(DASH)
+      return
+    }
+    setError('')
+    setBusy(true)
+    try {
+      const next = await selectPlan('free')
+      sendAuthToExtension(next, { welcome: true })
+      navigate(DASH, { replace: true })
+    } catch (e) {
+      setError(e.message || 'Could not activate the Free plan')
+      setBusy(false)
+    }
+  }
+
+  const period = BILLING.find((b) => b.id === billing) || BILLING[2]
+  const pro = proPriceFor(billing)
 
   return (
     <div className="pp">
-      <header className="pp-nav">
-        <div className="pp-shell pp-nav-inner">
-          <a href={signedIn ? DASH : '/'} className="pp-brand" onClick={go(signedIn ? DASH : '/')}>
-            <BrandLogo variant="full" size="md" tone="dark" className="pp-logo-full" />
-          </a>
-          <nav>
-            {signedIn ? (
-              <>
-                <a href={DASH} onClick={go(DASH)}>Back to dashboard</a>
-                <span className="pp-pill">{current === 'free' ? 'Free' : current}</span>
-              </>
-            ) : (
-              <>
-                <a href="/" onClick={go('/')}>Home</a>
-                <a href="/login" onClick={go('/login')}>Sign in</a>
-                <a href={START} className="pp-btn" onClick={go(START)}>Add to Gmail</a>
-              </>
-            )}
-          </nav>
-        </div>
-      </header>
+      <SiteHeader active="plans" />
 
       <section className="pp-hero">
         <div className="pp-hero-grid" aria-hidden="true" />
         <div className="pp-shell">
           <h1>Plans &amp; pricing</h1>
-          <p className="pp-lead">
-            Start on Free today. Pro and Team are coming — we have not locked prices or the exact feature packs yet.
-          </p>
-          <p className="pp-note">{PLAN_NOTE}</p>
+          <p className="pp-lead">{PLAN_NOTE}</p>
         </div>
       </section>
 
+      <div className="pp-shell pp-billing-wrap">
+        <div className="pp-billing" role="group" aria-label="Billing period">
+          {BILLING.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              className={billing === b.id ? 'on' : ''}
+              onClick={() => setBilling(b.id)}
+              disabled={whopOn && periods.length > 0 && !periods.includes(b.id)}
+            >
+              {b.label}
+              {b.save ? <em>Save {b.save}</em> : null}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error && <p className="pp-shell pp-err">{error}</p>}
+
       <section className="pp-shell pp-cards">
         {PLANS.map((p) => {
-          const mine = signedIn && p.id === current
+          const mine = signedIn && auth.onboarded && p.id === current
+          const isPro = p.id === 'pro'
+          const live = isPro ? whopOn : p.available
+          const priceMain = isPro ? pro.amount : p.price
+          const priceUnit = isPro ? period.suffix : ''
+          const hint = isPro
+            ? (billing === 'yearly' ? 'Best value · billed yearly' : billing === 'half' ? 'Billed every 6 months' : 'Billed monthly')
+            : p.sub
           return (
-            <article key={p.id} className={`pp-card${p.available ? ' live' : ''}${mine ? ' mine' : ''}`}>
-              <div className="pp-badge">
-                {mine ? 'Your plan' : p.available ? 'Available now' : 'Coming soon'}
+            <article key={p.id} className={`pp-card${isPro ? ' featured' : ''}${mine ? ' mine' : ''}${live && isPro ? ' live' : ''}`}>
+              <div className={`pp-badge${mine ? ' mine' : ''}${!live && isPro ? ' soon' : ''}`}>
+                {mine ? 'Your plan' : live ? 'Available now' : 'Coming soon'}
               </div>
               <h2>{p.name}</h2>
-              <p className="pp-price">{p.price}</p>
-              <p className="pp-sub">{p.sub}</p>
+              <div className="pp-price-block">
+                {isPro && pro.full ? <s className="pp-price-full">{pro.full}</s> : null}
+                <p className="pp-price">
+                  {priceMain}
+                  {priceUnit ? <span className="pp-price-unit">{priceUnit}</span> : null}
+                </p>
+                <p className="pp-sub">{hint}</p>
+              </div>
               <p className="pp-tag">{p.tagline}</p>
-              {mine ? (
-                <span className="pp-btn ghost block">Current plan</span>
-              ) : p.available ? (
-                <a
-                  href={signedIn ? '/settings/plan' : START}
-                  className="pp-btn block"
-                  onClick={go(signedIn ? '/settings/plan' : START)}
-                >
-                  {signedIn ? 'Manage in Settings' : p.cta}
-                </a>
-              ) : (
-                <span className="pp-btn ghost block">Coming soon</span>
-              )}
+              <div className="pp-cta">
+                {mine ? (
+                  <span className="pp-btn ghost block">Current plan</span>
+                ) : isPro ? (
+                  <button type="button" className="pp-btn block" disabled={busy || (!whopOn && signedIn)} onClick={checkout}>
+                    {!signedIn ? 'Log in to upgrade' : busy ? 'Redirecting…' : whopOn ? `Get Pro — ${pro.amount}` : 'Checkout coming soon'}
+                  </button>
+                ) : signedIn && !auth.onboarded ? (
+                  <button type="button" className="pp-btn block" disabled={busy} onClick={startFree}>
+                    {busy ? 'Setting up your account…' : p.cta}
+                  </button>
+                ) : (
+                  <a
+                    href={signedIn ? DASH : START}
+                    className="pp-btn block"
+                    onClick={go(signedIn ? DASH : START)}
+                  >
+                    {signedIn ? 'Go to dashboard' : p.cta}
+                  </a>
+                )}
+              </div>
               <ul>
-                {p.features.map((f) => {
-                  const live = p.available || f.startsWith('Everything in')
-                  return (
-                    <li key={f} className={live ? '' : 'dim'}>
-                      <span className={live ? 'pp-yes' : 'pp-no'}>{live ? '✓' : '○'}</span>
-                      {f}
-                      {!live && <em className="pp-soon">planned</em>}
-                    </li>
-                  )
-                })}
+                {p.features.map((f) => (
+                  <li key={f}>
+                    <span className="pp-yes">✓</span>
+                    {f}
+                  </li>
+                ))}
               </ul>
+              {!!p.limitations?.length && (
+                <ul className="pp-limits">
+                  {p.limitations.map((f) => (
+                    <li key={f} className="dim">
+                      <span className="pp-no">–</span>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </article>
           )
         })}
@@ -109,7 +192,7 @@ export default function PlansPage() {
 
       <section className="pp-shell pp-compare-wrap">
         <h2>Compare at a glance</h2>
-        <p className="pp-compare-lead">A draft map of Free vs what we expect in Pro and Team. Subject to change.</p>
+        <p className="pp-compare-lead">Free vs Pro — open detection on Free; who / counts / links on Pro.</p>
         <div className="pp-compare">
           <table>
             <thead>
@@ -117,7 +200,6 @@ export default function PlansPage() {
                 <th>Feature</th>
                 <th>Free</th>
                 <th>Pro</th>
-                <th>Team</th>
               </tr>
             </thead>
             <tbody>
@@ -146,7 +228,10 @@ export default function PlansPage() {
 
       <footer className="pp-foot">
         <div className="pp-shell pp-foot-inner">
-          <span>© {new Date().getFullYear()} MailPulse</span>
+          <span>© {new Date().getFullYear()} Mailtix</span>
+          <a href="/about" onClick={go('/about')}>About us</a>
+          <a href="/privacy" onClick={go('/privacy')}>Privacy policy</a>
+          <a href="/contact" onClick={go('/contact')}>Contact us</a>
           <a href={signedIn ? DASH : '/'} onClick={go(signedIn ? DASH : '/')}>
             {signedIn ? 'Dashboard' : 'Home'}
           </a>

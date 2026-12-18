@@ -1,9 +1,9 @@
-// Runs ONLY on the MailPulse dashboard origin (see manifest). It lets the dashboard sign the extension
+// Runs ONLY on the Mailtix dashboard origin (see manifest). It lets the dashboard sign the extension
 // in with the same account, so users never have to log in twice (Connect Gmail -> Pricing -> Gmail).
 // Messages are accepted only from this same window and origin.
 
-const FROM_PAGE = 'mailpulse-dashboard'
-const FROM_EXT = 'mailpulse-extension'
+const FROM_PAGE = 'mailtix-dashboard'
+const FROM_EXT = 'mailtix-extension'
 
 const reply = (type, extra = {}) => window.postMessage({ source: FROM_EXT, type, ...extra }, window.location.origin)
 

@@ -3,9 +3,9 @@ import { getAuth, selectPlan } from '../services/api.js'
 import { sendAuthToExtension } from '../services/extensionBridge.js'
 import { navigate } from '../router.js'
 import BrandHeader, { StepDots } from '../components/BrandHeader.jsx'
-import { COMPARE, PLANS } from '../planData.js'
+import { BILLING, COMPARE, PLAN_NOTE, PLANS, PRO_PRICES } from '../planData.js'
 
-export const GMAIL_URL = 'https://mail.google.com/mail/u/0/#inbox'
+const DASHBOARD_URL = '/latest-activity'
 
 const Cell = ({ v }) =>
   v === true ? <span className="yes">✓</span>
@@ -28,12 +28,9 @@ export default function Pricing() {
     setError('')
     try {
       const auth = await selectPlan('free')
-      sendAuthToExtension(auth, { welcome: true }) // extension shows its welcome + notification setup in Gmail
+      sendAuthToExtension(auth, { welcome: true }) // extension can still show its welcome in Gmail when they open it
       setRedirecting(true)
-      // Same tab → Gmail only. Do not open the dashboard after onboarding.
-      window.setTimeout(() => {
-        window.location.replace(GMAIL_URL)
-      }, 600)
+      window.setTimeout(() => navigate(DASHBOARD_URL, { replace: true }), 600)
     } catch (err) {
       setError(err.status === 401 ? 'Your session expired. Please sign in again.' : err.message)
       setBusy(false)
@@ -43,62 +40,86 @@ export default function Pricing() {
   if (!authed) return null
 
   return (
-    <div className="mk-page">
+    <div className="mk-page pricing-onboarding">
       <BrandHeader home={false} />
-      <main className="mk-wide">
+      <main className="mk-wide pricing-main">
         <StepDots step={2} />
-        <h1 className="mk-title">Choose the plan that best fits your needs</h1>
-        <p className="mk-sub">Start free today. Paid plans are on the way and will never be required for the features below.</p>
+        <header className="pricing-intro">
+          <span className="pricing-eyebrow">YOUR MAILTIX PLAN</span>
+          <h1 className="mk-title">Choose the plan that fits you</h1>
+          <p className="pricing-lead">{PLAN_NOTE}</p>
+        </header>
 
-        {error && <div className="error" style={{ maxWidth: 520, margin: '0 auto 14px' }}>{error}</div>}
+        {error && <div className="error pricing-error">{error}</div>}
 
         {redirecting ? (
           <div className="redirecting">
             <div className="spinner" />
-            <b>You're all set! Taking you to Gmail…</b>
-            <a href={GMAIL_URL}>Click here if nothing happens</a>
+            <b>You&apos;re all set! Opening your dashboard…</b>
+            <button type="button" className="auth-link" onClick={() => navigate(DASHBOARD_URL, { replace: true })}>
+              Click here if nothing happens
+            </button>
           </div>
         ) : (
-          <div className="plans">
+          <section className="plans pricing-grid" aria-label="Available plans">
             {PLANS.map((p) => (
-              <div key={p.id} className={`plan ${p.available ? 'featured' : 'muted-plan'}`}>
-                {p.available && <div className="ribbon">Available now</div>}
-                <h3>{p.name}</h3>
-                <div className="price">{p.price}</div>
-                <div className="price-sub">{p.sub}</div>
+              <article key={p.id} className={`plan pricing-card ${p.available ? 'pricing-card-available' : 'pricing-card-coming'}`}>
+                <div className={`ribbon pricing-ribbon${p.available ? '' : ' coming'}`}>
+                  {p.available ? 'Available now' : 'Coming soon'}
+                </div>
+                <div className="pricing-card-heading">
+                  <h2>{p.name}</h2>
+                  {p.id === 'free' && <span className="pricing-card-caption">No credit card needed</span>}
+                </div>
+                <div className="pricing-price">
+                  <div className="price">
+                    {p.price}
+                    {p.id === 'pro' && <span className="price-unit">/mo</span>}
+                  </div>
+                  <div className="price-sub">
+                    {p.id === 'pro'
+                      ? `${PRO_PRICES.half.amount}/6 mo (save ${BILLING[1].save}) · ${PRO_PRICES.yearly.amount}/yr (save ${BILLING[2].save})`
+                      : p.sub}
+                  </div>
+                </div>
                 <p className="tagline">{p.tagline}</p>
-                <button className={`btn ${p.available ? 'black' : 'ghost'} wide`} disabled={!p.available || busy} onClick={p.available ? startFree : undefined}>
-                  {p.available && busy ? 'Please wait…' : p.cta}
+                <button
+                  type="button"
+                  className={`btn wide pricing-cta${p.available ? ' available' : ''}`}
+                  disabled={!p.available || busy}
+                  onClick={p.available ? startFree : undefined}
+                >
+                  {p.available && busy ? 'Please wait…' : p.available ? p.cta : 'Pro checkout coming soon'}
                 </button>
+                {!p.available && <p className="pricing-card-note">You can start with Free and upgrade when Pro checkout is available.</p>}
                 <ul>
-                  {p.features.map((f) => {
-                    // Planned features of unavailable plans are NOT checked: they don't exist yet.
-                    const live = p.available || f.startsWith('Everything in')
-                    return (
-                      <li key={f} className={live ? '' : 'planned'}>
-                        <span className={live ? 'yes' : 'no'}>{live ? '✓' : '○'}</span> {f}
-                        {!live && <em className="soon">planned</em>}
-                      </li>
-                    )
-                  })}
+                  {p.features.map((f) => (
+                    <li key={f}>
+                      <span className="yes" aria-hidden="true">✓</span>
+                      <span>{f}</span>
+                    </li>
+                  ))}
                 </ul>
-              </div>
+              </article>
             ))}
-          </div>
+          </section>
         )}
 
-        <h2 className="mk-h2">Compare plans</h2>
-        <div className="compare">
+        <section className="pricing-compare-section" aria-labelledby="pricing-compare-title">
+          <h2 className="mk-h2" id="pricing-compare-title">Compare plans</h2>
+          <p className="pricing-compare-lead">See what’s included with each option.</p>
+          <div className="compare pricing-compare">
           <table>
-            <thead><tr><th>Feature</th><th>Free</th><th>Pro</th><th>Team</th></tr></thead>
+            <thead><tr><th>Feature</th><th>Free</th><th>Pro</th></tr></thead>
             <tbody>
               {COMPARE.map(([name, ...cells]) => (
                 <tr key={name}><td>{name}</td>{cells.map((c, i) => (<td key={i} className="c"><Cell v={c} /></td>))}</tr>
               ))}
             </tbody>
           </table>
-        </div>
-        <p className="fine">“Open detected” is an approximate signal: images can be blocked, cached or preloaded by mail clients and scanners.</p>
+          </div>
+          <p className="fine">“Open detected” is an approximate signal: images can be blocked, cached or preloaded by mail clients and scanners.</p>
+        </section>
       </main>
     </div>
   )

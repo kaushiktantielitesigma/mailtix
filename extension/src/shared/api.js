@@ -26,7 +26,7 @@ async function request(path, { method = 'GET', body, token } = {}) {
       body: body ? JSON.stringify(body) : undefined,
     })
   } catch {
-    const err = new Error('Cannot reach the MailPulse server')
+    const err = new Error('Cannot reach the Mailtix server')
     err.code = 'NETWORK'
     throw err
   }
@@ -36,6 +36,8 @@ async function request(path, { method = 'GET', body, token } = {}) {
       data.details?.[0]?.message || data.error || `Request failed (${res.status})`,
     )
     err.status = res.status
+    if (data.code) err.code = data.code
+    err.data = data
     throw err
   }
   return data
@@ -54,7 +56,7 @@ export async function authenticate(mode, email, password) {
 export async function authedGet(path) {
   const auth = await getAuth()
   if (!auth?.token) {
-    throw Object.assign(new Error('Not signed in to MailPulse.'), { code: 'NOT_SIGNED_IN' })
+    throw Object.assign(new Error('Not signed in to Mailtix.'), { code: 'NOT_SIGNED_IN' })
   }
   try {
     return await request(path, { token: auth.token })
@@ -81,6 +83,17 @@ export async function saveGmailLink(trackingId, { base, messageId }) {
   })
 }
 
+/** The owner clicked a tracked link in their own sent mail. That click must not count as the recipient. */
+export async function reportSenderClick(token) {
+  const auth = await getAuth()
+  if (!auth?.token || !token) throw Object.assign(new Error('Not signed in.'), { code: 'NOT_SIGNED_IN' })
+  return request('/api/tracking/sender-click', {
+    method: 'POST',
+    body: { token },
+    token: auth.token,
+  })
+}
+
 /** The owner is reading (heartbeat) or has left (closing) their own sent email; the server ignores pixel loads meanwhile. */
 export async function markSenderView(trackingId, { closing = false } = {}) {
   const auth = await getAuth()
@@ -93,21 +106,38 @@ export async function markSenderView(trackingId, { closing = false } = {}) {
 }
 
 /** Creates the tracking record. Throws if not signed in or the API fails. */
-export async function createTracking({ recipient, subject, links = [] }) {
+export async function createTracking({ recipient, subject, links = [], groupFallback }) {
   const auth = await getAuth()
   if (!auth?.token) {
-    const err = new Error('Not signed in to MailPulse. Click the extension icon to sign in.')
+    const err = new Error('Not signed in to Mailtix. Click the extension icon to sign in.')
     err.code = 'NOT_SIGNED_IN'
     throw err
   }
   try {
-    return await request('/api/tracking', { method: 'POST', body: { recipient, subject, links }, token: auth.token })
+    return await request('/api/tracking', { method: 'POST', body: { recipient, subject, links, groupFallback }, token: auth.token })
   } catch (err) {
     if (err.status === 401) {
       await clearAuth()
       err.code = 'NOT_SIGNED_IN'
-      err.message = 'MailPulse session expired. Click the extension icon to sign in again.'
+      err.message = 'Mailtix session expired. Click the extension icon to sign in again.'
     }
+    throw err
+  }
+}
+
+/** Group email: the server sends one Gmail API copy per recipient, each with its own pixel. */
+export async function sendGroup(payload) {
+  const auth = await getAuth()
+  if (!auth?.token) throw Object.assign(new Error('Not signed in to Mailtix.'), { code: 'NOT_SIGNED_IN' })
+  try {
+    return await request('/api/tracking/group/send', { method: 'POST', body: payload, token: auth.token })
+  } catch (err) {
+    if (err.status === 401) {
+      await clearAuth()
+      err.code = 'NOT_SIGNED_IN'
+      err.message = 'Mailtix session expired. Click the extension icon to sign in again.'
+    }
+    if (err.status === 413) err.code = 'TOO_LARGE'
     throw err
   }
 }

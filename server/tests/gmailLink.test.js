@@ -1,12 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
-import mongoose from 'mongoose'
-import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../src/app.js'
 import { connectDb, disconnectDb } from '../src/config/db.js'
 import Tracking from '../src/models/Tracking.js'
+import User from '../src/models/User.js'
 
-let mongod
 let app
 
 const signup = async (email) => (await request(app).post('/api/auth/register').send({ email, password: 'password123' })).body.token
@@ -15,16 +13,14 @@ const saveLink = (jwt, id, body) => auth(jwt)(request(app).post(`/api/tracking/$
 const create = (jwt) => auth(jwt)(request(app).post('/api/tracking')).send({ recipient: 'a@x.com', subject: 'Leave' })
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create()
-  await connectDb(mongod.getUri('mailpulse_gmail_link'))
+  await connectDb()
   app = createApp()
 })
 afterAll(async () => {
   await disconnectDb()
-  await mongod?.stop()
 })
 beforeEach(async () => {
-  await Promise.all([Tracking.deleteMany({}), mongoose.model('User').deleteMany({})])
+  await Promise.all([Tracking.deleteMany({}), User.deleteMany({})])
 })
 
 describe('saved Gmail link of a sent email', () => {

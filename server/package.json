@@ -1,5 +1,5 @@
 {
-  "name": "mailpulse-server",
+  "name": "mailtix-server",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -15,12 +15,11 @@
     "express": "^5.1.0",
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
+    "firebase-admin": "^13.6.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.9.0",
     "zod": "^3.24.0"
   },
   "devDependencies": {
-    "mongodb-memory-server": "^10.1.0",
     "supertest": "^7.0.0",
     "vitest": "^2.1.0"
   }

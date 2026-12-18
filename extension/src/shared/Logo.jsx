@@ -1,10 +1,14 @@
-/** Glossy MailPulse envelope — public asset at extension root */
-function logoUrl() {
+/** App icon shipped in the extension package. */
+export function extensionAsset(file) {
   try {
-    return chrome.runtime.getURL('mailpulse-logo.png')
+    return chrome.runtime.getURL(file)
   } catch {
-    return '/mailpulse-logo.png'
+    return `/${file}`
   }
+}
+
+function logoUrl() {
+  return extensionAsset('extension_icon.png')
 }
 
 export default function Logo({ width = 28, className = '', rounded = true }) {

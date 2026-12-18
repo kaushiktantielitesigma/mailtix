@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-import { getAuth, googleSignIn } from '../services/api.js'
-import { detectExtension, sendAuthToExtension } from '../services/extensionBridge.js'
+import { useEffect, useState } from 'react'
+import { getAuth } from '../services/api.js'
+import { detectExtension } from '../services/extensionBridge.js'
 import { navigate } from '../router.js'
-import GoogleButton, { GOOGLE_CLIENT_ID } from '../components/GoogleButton.jsx'
+import { go } from '../components/SiteChrome.jsx'
+import GoogleButton from '../components/GoogleButton.jsx'
 import BrandHeader, { StepDots } from '../components/BrandHeader.jsx'
 import BrandLogo from '../components/BrandLogo.jsx'
 
@@ -29,13 +30,12 @@ const Envelope = () => (
 
 export default function GettingStarted() {
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
   const [extensionFound, setExtensionFound] = useState(null)
 
   useEffect(() => {
     const auth = getAuth()
     if (!auth?.token) return
-    if (auth.onboarded) window.location.replace('https://mail.google.com/mail/u/0/#inbox')
+    if (auth.onboarded) navigate('/latest-activity', { replace: true })
     else navigate('/pricing', { replace: true })
   }, [])
 
@@ -45,31 +45,14 @@ export default function GettingStarted() {
     return () => { stop(); clearTimeout(t) }
   }, [])
 
-  const done = useCallback((auth) => {
-    sendAuthToExtension(auth)
-    if (auth.onboarded) window.location.replace('https://mail.google.com/mail/u/0/#inbox')
-    else navigate('/pricing')
-  }, [])
-
-  const onGoogle = useCallback(async (credential) => {
-    setBusy(true)
-    setError('')
-    try {
-      done(await googleSignIn(credential))
-    } catch (err) {
-      setError(err.message)
-      setBusy(false)
-    }
-  }, [done])
-
   return (
     <div className="mk-page auth-page">
       <BrandHeader
         home={false}
         right={(
-          <button type="button" className="auth-top-link" onClick={() => navigate('/login')}>
+          <a href="/login" className="lp-btn lp-btn-sm" onClick={go('/login')}>
             Log in
-          </button>
+          </a>
         )}
       />
       <main className="mk-center auth-signup">
@@ -83,7 +66,7 @@ export default function GettingStarted() {
 
         {extensionFound === false && (
           <div className="msg warn" style={{ maxWidth: 440 }}>
-            The MailPulse extension was not detected on this page. You can still create your account now; install or reload the extension, then it will sign in automatically.
+            The Mailtix extension was not detected on this page. You can still create your account now; install or reload the extension, then it will sign in automatically.
           </div>
         )}
 
@@ -92,7 +75,11 @@ export default function GettingStarted() {
             <Key />
             <div>
               <b>Permissions we need</b>
-              <p>MailPulse only needs your email address to create your account. It does <b>not</b> ask for access to read your mailbox.</p>
+              <p>
+                Your email address, and permission to send email as you. Sending is used only for emails with several
+                recipients, so you can see <b>which</b> person opened. Mailtix never reads your inbox. You can untick
+                it on the Google screen: everything else still works.
+              </p>
             </div>
           </div>
           <div className="trust-row">
@@ -112,25 +99,21 @@ export default function GettingStarted() {
         </div>
 
         <div className="connect-form">
-          {GOOGLE_CLIENT_ID ? (
-            <>
-              <p className="muted small auth-prompt">
-                Sign up or sign in with the Google account you use for Gmail.
-              </p>
-              <GoogleButton onCredential={onGoogle} onError={setError} disabled={busy} />
-              {busy && <p className="muted small auth-busy">Signing you in…</p>}
-            </>
-          ) : (
-            <div className="error">
-              Google sign-in is not configured. Set VITE_GOOGLE_CLIENT_ID in the dashboard env and restart Vite.
-            </div>
-          )}
+          <p className="muted small auth-prompt">
+            Sign up or sign in with the Google account you use for Gmail.
+          </p>
+          <GoogleButton from="signup" onError={setError} />
           {error && <div className="error">{error}</div>}
         </div>
 
         <p className="fine">
           Email tracking may need to be disclosed to recipients under your local privacy and anti-spam laws.
         </p>
+        <nav className="auth-legal-inline" aria-label="Company">
+          <a href="/about" onClick={go('/about')}>About</a>
+          <a href="/privacy" onClick={go('/privacy')}>Privacy</a>
+          <a href="/contact" onClick={go('/contact')}>Contact</a>
+        </nav>
         <button type="button" className="auth-link subtle" onClick={() => navigate('/')}>
           ← Back to home
         </button>

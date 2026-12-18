@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { DASHBOARD_URL } from '../../shared/api.js'
 import { timeAgo } from '../../shared/format.js'
 import Logo from '../../shared/Logo.jsx'
-import { markSeen, refresh, subscribe } from '../overviewClient.js'
+import { getState, markSeen, refresh, subscribe } from '../overviewClient.js'
 import OpenLine, { ClickLine } from '../../shared/OpenLine.jsx'
 import NotificationSettings from './NotificationSettings.jsx'
 
-const who = (item) => item.recipient?.split(',')[0]?.trim() || 'Someone'
+const who = (item) => item.recipientName || item.recipient?.split(',')[0]?.trim() || 'Someone'
 const initial = (item) => who(item).replace(/[^a-z0-9]/gi, '').charAt(0).toUpperCase() || '?'
 
 function useOverview() {
@@ -27,6 +27,7 @@ export default function Widget() {
   const [welcome, setWelcome] = useState(false)
   const previous = useRef(null) // last known openCount per tracked email
   const toasted = useRef(new Set()) // open:/click: ids already toasted this session
+  const panelSeenAt = useRef(0) // snapshot when panel opened — keeps “new” rows highlighted
 
   // settings
   useEffect(() => {
@@ -93,8 +94,44 @@ export default function Widget() {
       }
     }
     if (fresh) {
-      setToast(fresh)
-      setTimeout(() => setToast((t) => (t?.id === fresh.id ? null : t)), 9000)
+      if (fresh.toastKind === 'open') {
+        // Sender opening Sent often races ahead of sender-view suppress — confirm before toasting.
+        const id = fresh.id
+        const confirm = async () => {
+          await refresh(true)
+          const latest = getState().data
+          const allNow = latest ? [...latest.recent, ...latest.activity, ...(latest.clicks || [])] : []
+          const stillOpen = allNow.find((e) => e.id === id && e.openCount > 0)
+          // Only suppress the toast when the open was undone (sender-view). Real recipient opens must show.
+          if (!stillOpen) {
+            toasted.current.delete(`open:${id}`)
+            if (previous.current?.opens) previous.current.opens[id] = 0
+            return
+          }
+          setToast({ ...stillOpen, toastKind: 'open' })
+          setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 9000)
+        }
+        setTimeout(confirm, 5000)
+        refresh(true)
+      } else {
+        // Sender clicking their own sent link can be undone the same way. Confirm before toasting.
+        const id = fresh.id
+        const confirmClick = async () => {
+          await refresh(true)
+          const latest = getState().data
+          const allNow = latest ? [...latest.recent, ...latest.activity, ...(latest.clicks || [])] : []
+          const stillClicked = allNow.find((e) => e.id === id && (e.clickCount ?? 0) > 0)
+          if (!stillClicked) {
+            toasted.current.delete(`click:${id}`)
+            if (previous.current?.clicks) previous.current.clicks[id] = 0
+            return
+          }
+          setToast({ ...stillClicked, toastKind: 'click' })
+          setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 9000)
+        }
+        setTimeout(confirmClick, 5000)
+        refresh(true)
+      }
     }
     previous.current = counts
   }, [data])
@@ -108,6 +145,7 @@ export default function Widget() {
     setOpen(next)
     setToast(null)
     if (next) {
+      panelSeenAt.current = seenAt
       refresh(true)
       markSeen()
       setSeenAt(Date.now())
@@ -150,74 +188,116 @@ export default function Widget() {
 
   const stats = data?.stats
   const signedOut = code === 'NOT_SIGNED_IN'
+  const openEmail = (id) => window.open(`${DASHBOARD_URL}/emails/${id}`, '_blank')
+  const activity = data?.activity || []
+  const clicks = (data?.clicks || []).slice(0, 5)
+  const isFresh = (at) => at && new Date(at).getTime() > panelSeenAt.current
 
   return (
     <div className="root">
       {open && (
-        <div className="panel" role="dialog" aria-label="MailPulse">
+        <div className="panel" role="dialog" aria-label="Mailtix">
           <div className="head">
             <div className="title">
-              <Logo width={28} /> MailPulse
+              <Logo width={26} /> Mailtix
               <span className={`dot ${error && !signedOut ? 'off' : ''}`} title={error ? 'Cannot reach server' : 'Connected'} />
             </div>
-            <button className="btn" onClick={() => window.open(DASHBOARD_URL, '_blank')}>Open dashboard</button>
+            <button className="btn" onClick={() => window.open(DASHBOARD_URL, '_blank')}>Dashboard</button>
             <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close">✕</button>
           </div>
 
-          {signedOut && (
-            <div className="msg warn">Sign in to start tracking: click the MailPulse icon in the Chrome toolbar.</div>
-          )}
-          {error && !signedOut && <div className="msg err">{error}</div>}
+          <div className="panel-body">
+            {signedOut && (
+              <div className="msg warn">Sign in from the Mailtix toolbar icon to start tracking.</div>
+            )}
+            {error && !signedOut && <div className="msg err">{error}</div>}
 
-          {stats && (
-            <div className="stats">
-              <div className="stat"><b>{stats.total}</b><span>Tracked</span></div>
-              <div className="stat green"><b>{stats.opened}</b><span>Opens detected</span></div>
-              <div className="stat"><b>{stats.openRate}%</b><span>Open rate</span></div>
-              <div className="stat"><b>{stats.totalClicks ?? 0}</b><span>Link clicks</span></div>
-            </div>
-          )}
+            {stats && (
+              <div className="stats">
+                <div className="stat"><b>{stats.total}</b><span>Tracked</span></div>
+                <div className="stat accent"><b>{stats.opened}</b><span>Opens</span></div>
+                <div className="stat"><b>{stats.openRate}%</b><span>Open rate</span></div>
+                <div className="stat"><b>{stats.totalClicks ?? 0}</b><span>Link clicks</span></div>
+              </div>
+            )}
 
-          {!signedOut && <div className="section">Latest activity</div>}
-          {!signedOut &&
-            (data?.activity?.length ? (
-              <ul className="list">
-                {data.activity.map((a) => (
-                  <li className="item" key={a.id}>
-                    <div className="avatar">{initial(a)}</div>
-                    <div>
-                      <div className="who"><OpenLine item={a} /></div>
-                      <div className="sub">{a.subject || '(no subject)'}</div>
-                      <div className="meta">
-                        {timeAgo(a.lastOpenedAt)}
-                        {a.openCount > 1 ? ` · ${a.openCount} opens` : ''}
-                        {a.clickCount > 0 ? ` · ${a.clickCount} click${a.clickCount > 1 ? 's' : ''}` : ''}
+            {!signedOut && (
+              <div className="section">
+                Latest activity
+                {activity.length > 0 && <span className="section-count">{activity.length}</span>}
+              </div>
+            )}
+            {!signedOut &&
+              (activity.length ? (
+                <ul className="list">
+                  {activity.map((a) => (
+                    <li
+                      className={`item${isFresh(a.lastOpenedAt) ? ' fresh' : ''}`}
+                      key={a.id}
+                      onClick={() => openEmail(a.id)}
+                      onKeyDown={(e) => e.key === 'Enter' && openEmail(a.id)}
+                      role="button"
+                      tabIndex={0}
+                    >
+                      <div className="avatar">{initial(a)}</div>
+                      <div className="item-body">
+                        <div className="who"><OpenLine item={a} /></div>
+                        <div className="sub">{a.subject || '(no subject)'}</div>
+                        <div className="meta-row">
+                          <span className="time">{timeAgo(a.lastOpenedAt)}</span>
+                          {a.openCount > 1 && <span className="chip">{a.openCount} opens</span>}
+                          {a.clickCount > 0 && (
+                            <span className="chip click">{a.clickCount} click{a.clickCount > 1 ? 's' : ''}</span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="empty">{loaded ? 'No opens detected yet.' : 'Loading…'}</div>
-            ))}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="empty">
+                  {loaded ? (
+                    <>
+                      <b>No opens yet</b>
+                      Send a tracked email — activity will show up here.
+                    </>
+                  ) : (
+                    'Loading…'
+                  )}
+                </div>
+              ))}
 
-          {!signedOut && data?.clicks?.length > 0 && (
-            <>
-              <div className="section">Latest link clicks</div>
-              <ul className="list">
-                {data.clicks.slice(0, 5).map((c) => (
-                  <li className="item" key={c.id}>
-                    <div className="avatar">{initial(c)}</div>
-                    <div>
-                      <div className="who"><ClickLine item={c} /></div>
-                      <div className="sub">{c.subject || '(no subject)'}</div>
-                      <div className="meta">{timeAgo(c.lastClickedAt)} · {c.clickCount} click{c.clickCount > 1 ? 's' : ''}</div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+            {!signedOut && clicks.length > 0 && (
+              <>
+                <div className="section">
+                  Link clicks
+                  <span className="section-count">{clicks.length}</span>
+                </div>
+                <ul className="list">
+                  {clicks.map((c) => (
+                    <li
+                      className={`item${isFresh(c.lastClickedAt) ? ' fresh' : ''}`}
+                      key={c.id}
+                      onClick={() => openEmail(c.id)}
+                      onKeyDown={(e) => e.key === 'Enter' && openEmail(c.id)}
+                      role="button"
+                      tabIndex={0}
+                    >
+                      <div className="avatar">{initial(c)}</div>
+                      <div className="item-body">
+                        <div className="who"><ClickLine item={c} /></div>
+                        <div className="sub">{c.subject || '(no subject)'}</div>
+                        <div className="meta-row">
+                          <span className="time">{timeAgo(c.lastClickedAt)}</span>
+                          <span className="chip click">{c.clickCount} click{c.clickCount > 1 ? 's' : ''}</span>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
 
           <div className="foot">
             <label className="row">
@@ -227,20 +307,20 @@ export default function Widget() {
                 <span className="slider" />
               </span>
             </label>
-            <div className="note">
-              “Open detected” is approximate: it means the email’s tracking image was requested. Blocked images, caching and scanners can cause missed or false opens.
+            <div className="foot-actions">
+              <button className="btn ghost" onClick={() => setPrefsOpen(true)}>Notifications</button>
+              <button className="linkbtn" onClick={() => chrome.storage.local.set({ showWidget: false })}>
+                Hide button
+              </button>
             </div>
-            <button className="btn ghost" onClick={() => setPrefsOpen(true)}>Notification settings</button>
-            <button className="linkbtn" onClick={() => chrome.storage.local.set({ showWidget: false })}>
-              Hide this button (turn back on in the extension popup)
-            </button>
+            <div className="note">Opens are approximate — based on the tracking image loading.</div>
           </div>
         </div>
       )}
 
       {toastEl}
 
-      <button className="launcher" onClick={toggleOpen} aria-label="MailPulse activity">
+      <button className="launcher" onClick={toggleOpen} aria-label="Mailtix activity">
         <Logo width={34} rounded={false} />
         {unseen > 0 && !open && <span className="badge">{unseen > 9 ? '9+' : unseen}</span>}
       </button>

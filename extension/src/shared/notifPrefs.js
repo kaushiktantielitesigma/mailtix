@@ -1,4 +1,4 @@
-// What the user wants to be notified about. Only events MailPulse can really detect are offered.
+// What the user wants to be notified about. Only events Mailtix can really detect are offered.
 export const DEFAULT_PREFS = {
   firstOpen: true, // an email is opened for the first time
   notOpened: false, // an email has not been opened after N hours

@@ -97,6 +97,7 @@ export function looksLikeImageProxy(userAgent = '') {
  *   sentAt: Date,
  *   senderViewFrom?: Date | null,
  *   senderViewUntil?: Date | null,
+ *   senderClickUntil?: Date | null,
  *   userAgent?: string,
  *   ignoreOpensWithinSeconds?: number,
  *   ignoreProxyOpensWithinSeconds?: number,
@@ -107,6 +108,7 @@ export function classifyPixelHit({
   sentAt,
   senderViewFrom = null,
   senderViewUntil = null,
+  senderClickUntil = null,
   userAgent = '',
   ignoreOpensWithinSeconds = config.ignoreOpensWithinSeconds,
   ignoreProxyOpensWithinSeconds = config.ignoreProxyOpensWithinSeconds,
@@ -115,6 +117,15 @@ export function classifyPixelHit({
   const proxy = looksLikeImageProxy(userAgent)
   // Legacy bot UAs (Edge/12, Chrome/42) after proxy check: GoogleImageProxy embeds Firefox/11.
   const automated = looksLikeKnownScanner(userAgent) || (!proxy && looksLikeLegacyBotUa(userAgent))
+
+  // Sender just clicked their own tracked link. That view is not the recipient opening the email.
+  if (senderClickUntil && now <= new Date(senderClickUntil)) {
+    return {
+      classification: CLASSIFICATIONS.SENDER_VIEW,
+      countsAsOpen: false,
+      secondsAfterSend,
+    }
+  }
 
   if (
     senderViewFrom &&
@@ -159,9 +170,9 @@ export function classifyPixelHit({
  * When a later qualifying open is recorded, earlier pending hits stay stored but are
  * marked uncertain (prefetch vs human cannot be proven for those rows).
  *
- * @param {import('mongoose').Model} PixelHitEvent
- * @param {import('mongoose').Types.ObjectId} trackingId
- * @param {import('mongoose').Types.ObjectId} exceptId
+ * @param {object} PixelHitEvent
+ * @param {string} trackingId
+ * @param {string} exceptId
  */
 export async function reclassifyPendingHits(PixelHitEvent, trackingId, exceptId) {
   await PixelHitEvent.updateMany(

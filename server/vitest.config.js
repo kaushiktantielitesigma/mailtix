@@ -2,14 +2,14 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
-    environment: 'node',
-    testTimeout: 60000,
-    hookTimeout: 120000,
-    fileParallelism: false,
+    testTimeout: 20000,
     env: {
-      NODE_ENV: 'test',
-      JWT_SECRET: 'test-secret-test-secret-test-secret-123',
+      DB_DRIVER: 'memory',
+      // Tests that open or click immediately are not exercising the delivery quiet window.
+      // Files that do set config.ignoreOpensWithinSeconds themselves.
       IGNORE_OPENS_WITHIN_SECONDS: '0',
+      IGNORE_PROXY_OPENS_WITHIN_SECONDS: '0',
+      IGNORE_CLICKS_WITHIN_SECONDS: '0',
       API_BASE_URL: 'https://api.example.test',
     },
   },

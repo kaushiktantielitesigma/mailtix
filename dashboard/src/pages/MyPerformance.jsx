@@ -128,7 +128,7 @@ function Insights({ onUnauthorized }) {
       <div className="card chart" style={{ marginTop: 16 }}>
         <h4>Most clicked links · last 30 days</h4>
         {topLinks.length === 0 ? (
-          <div className="muted small" style={{ padding: '10px 0' }}>No link clicks yet. Links in emails sent with MailPulse on are tracked automatically.</div>
+          <div className="muted small" style={{ padding: '10px 0' }}>No link clicks yet. Links in emails sent with Mailtix on are tracked automatically.</div>
         ) : (
           <ul className="toplinks">
             {topLinks.map((l) => (

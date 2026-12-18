@@ -1,9 +1,9 @@
-// Talks to the MailPulse Chrome extension through a content script that the extension injects into
+// Talks to the Mailtix Chrome extension through a content script that the extension injects into
 // THIS page (see extension/src/content/dashboardBridge.js). Same-window postMessage only: no
 // extension id is needed, and nothing is sent anywhere else.
 
-const FROM_PAGE = 'mailpulse-dashboard'
-const FROM_EXT = 'mailpulse-extension'
+const FROM_PAGE = 'mailtix-dashboard'
+const FROM_EXT = 'mailtix-extension'
 
 const post = (message) => window.postMessage({ source: FROM_PAGE, ...message }, window.location.origin)
 

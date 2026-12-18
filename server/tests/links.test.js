@@ -1,20 +1,19 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
-import mongoose from 'mongoose'
-import { MongoMemoryServer } from 'mongodb-memory-server'
 import { createApp } from '../src/app.js'
 import { connectDb, disconnectDb } from '../src/config/db.js'
 import Tracking from '../src/models/Tracking.js'
+import User from '../src/models/User.js'
 import OpenEvent from '../src/models/OpenEvent.js'
 import Link from '../src/models/Link.js'
 import ClickEvent from '../src/models/ClickEvent.js'
 import { config } from '../src/config/env.js'
 
-let mongod
 let app
 
-async function signup(email) {
+async function signup(email, plan = 'pro') {
   const res = await request(app).post('/api/auth/register').send({ email, password: 'password123' })
+  if (plan) await User.updateOne({ email }, { $set: { plan } })
   return res.body.token
 }
 const send = (jwt, body) => request(app).post('/api/tracking').set('Authorization', `Bearer ${jwt}`).send(body)
@@ -24,15 +23,13 @@ const tick = () => new Promise((r) => setTimeout(r, 8))
 
 let savedClickWindow
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create()
-  await connectDb(mongod.getUri('mailpulse_links'))
+  await connectDb()
   app = createApp()
   savedClickWindow = config.ignoreClicksWithinSeconds
 })
 afterAll(async () => {
   config.ignoreClicksWithinSeconds = savedClickWindow
   await disconnectDb()
-  await mongod?.stop()
 })
 beforeEach(async () => {
   // Fixtures click right after sending; only the ignore-window test turns the window back on.
@@ -42,7 +39,7 @@ beforeEach(async () => {
     OpenEvent.deleteMany({}),
     Link.deleteMany({}),
     ClickEvent.deleteMany({}),
-    mongoose.model('User').deleteMany({}),
+    User.deleteMany({}),
   ])
 })
 
@@ -143,6 +140,97 @@ describe('GET /l/:token', () => {
       config.ignoreClicksWithinSeconds = prev
     }
     expect((await Tracking.findById(rec.trackingId)).clickCount).toBe(0)
+  })
+
+  it('does not count a click while the sender is reading the sent email, and still redirects', async () => {
+    const jwt = await signup('u@example.com')
+    const rec = (await send(jwt, { recipient: 'a@x.com', links: [{ url: 'https://example.com/notes' }] })).body
+    await Tracking.updateOne({ _id: rec.trackingId }, { $set: { sentAt: new Date(Date.now() - 3600_000) } })
+    expect((await request(app).post(`/api/tracking/${rec.trackingId}/sender-view`).set('Authorization', `Bearer ${jwt}`).send({})).status).toBe(204)
+
+    const res = await request(app).get(pathOf(rec.linkUrls[0].trackedUrl))
+    expect(res.status).toBe(302)
+    expect(res.headers.location).toBe('https://example.com/notes')
+    const t = await Tracking.findById(rec.trackingId).lean()
+    expect(t.clickCount).toBe(0)
+    expect(t.status).toBe('sent')
+  })
+
+  it('undoes a sender click that raced in, and ignores the redirect that follows', async () => {
+    const jwt = await signup('u@example.com')
+    const rec = (await send(jwt, { recipient: 'reader@x.com', subject: 'link', links: [{ url: 'https://example.com/blog' }] })).body
+    await Tracking.updateOne({ _id: rec.trackingId }, { $set: { sentAt: new Date(Date.now() - 3600_000) } })
+    const tracked = rec.linkUrls[0].trackedUrl
+    const token = tracked.split('/l/')[1]
+
+    await request(app).get(`/track/${rec.trackingToken}.gif`)
+    await request(app).get(pathOf(tracked))
+    expect((await Tracking.findById(rec.trackingId).lean()).openCount).toBe(1)
+    expect((await Tracking.findById(rec.trackingId).lean()).clickCount).toBe(1)
+
+    const reported = await request(app).post('/api/tracking/sender-click').set('Authorization', `Bearer ${jwt}`).send({ token })
+    expect(reported.status).toBe(200)
+    expect(reported.body.trackingId).toBe(rec.trackingId)
+
+    const undone = await Tracking.findById(rec.trackingId).lean()
+    expect(undone.openCount).toBe(0)
+    expect(undone.clickCount).toBe(0)
+    expect(undone.status).toBe('sent')
+    expect(undone.firstOpenedAt).toBeNull()
+
+    const again = await request(app).get(pathOf(tracked))
+    expect(again.status).toBe(302)
+    expect((await Tracking.findById(rec.trackingId).lean()).clickCount).toBe(0)
+
+    const other = await signup('other@example.com')
+    expect((await request(app).post('/api/tracking/sender-click').set('Authorization', `Bearer ${other}`).send({ token })).status).toBe(404)
+  })
+
+  it('clears an open already counted when the sender then clicks the link, and ignores the pixel that follows', async () => {
+    const jwt = await signup('u@example.com')
+    const rec = (await send(jwt, { recipient: 'reader@x.com', links: [{ url: 'https://example.com/page' }] })).body
+    await Tracking.updateOne({ _id: rec.trackingId }, { $set: { sentAt: new Date(Date.now() - 3600_000) } })
+    await request(app).get(`/track/${rec.trackingToken}.gif`)
+    expect((await Tracking.findById(rec.trackingId).lean()).openCount).toBe(1)
+    // Window already open, the way it is after the sender has the sent message on screen.
+    await Tracking.updateOne(
+      { _id: rec.trackingId },
+      { $set: { senderViewFrom: new Date(Date.now() - 5000), senderViewUntil: new Date(Date.now() + 20_000) } },
+    )
+
+    const token = rec.linkUrls[0].trackedUrl.split('/l/')[1]
+    const reported = await request(app).post('/api/tracking/sender-click').set('Authorization', `Bearer ${jwt}`).send({ token })
+    expect(reported.status).toBe(200)
+    expect((await Tracking.findById(rec.trackingId).lean()).openCount).toBe(0)
+    expect((await Tracking.findById(rec.trackingId).lean()).status).toBe('sent')
+
+    await request(app).get(`/track/${rec.trackingToken}.gif`)
+    expect((await Tracking.findById(rec.trackingId).lean()).openCount).toBe(0)
+  })
+})
+
+describe('free plan does not track links', () => {
+  it('returns no tracked urls, and a later click is not stored or marked opened', async () => {
+    const jwt = await signup('free@example.com', 'free')
+    const rec = (await send(jwt, { recipient: 'a@x.com', subject: 'Hi', links: [{ url: 'https://example.com/free', label: 'Free' }] })).body
+    expect(rec.linkUrls).toEqual([])
+    expect(await Link.countDocuments({})).toBe(0)
+
+    // A link wrapped while the account was Pro must stop counting after the plan is Free.
+    await User.updateOne({ email: 'free@example.com' }, { $set: { plan: 'pro' } })
+    const pro = (await send(jwt, { recipient: 'a@x.com', links: [{ url: 'https://example.com/was-pro' }] })).body
+    await User.updateOne({ email: 'free@example.com' }, { $set: { plan: 'free' } })
+    await Tracking.updateOne({ _id: pro.trackingId }, { $set: { sentAt: new Date(Date.now() - 3600_000) } })
+
+    const res = await request(app).get(pathOf(pro.linkUrls[0].trackedUrl))
+    expect(res.status).toBe(302)
+    expect(res.headers.location).toBe('https://example.com/was-pro')
+    const t = await Tracking.findById(pro.trackingId).lean()
+    expect(t.clickCount).toBe(0)
+    expect(t.openCount).toBe(0)
+    expect(t.status).toBe('sent')
+    expect(t.firstOpenedAt).toBeNull()
+    expect(await ClickEvent.countDocuments({ trackingId: pro.trackingId })).toBe(0)
   })
 })
 
