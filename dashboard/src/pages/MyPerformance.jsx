@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { fetchInsights } from '../services/api.js'
 import { usePolling } from '../hooks.js'
 import { fmtDuration } from '../utils.js'
+import Loader from '../components/Loader.jsx'
 /* ---------- insights ---------- */
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -86,7 +87,7 @@ function Insights({ onUnauthorized }) {
   }, [data])
 
   if (error) return <div className="error">{error}</div>
-  if (!view) return <div className="empty small">Loading…</div>
+  if (!view) return <Loader label="Loading performance…" />
 
   const { stats } = data
   const cards = [

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { fetchGroup } from '../services/api.js'
 import { navigate } from '../router.js'
 import Avatar from './Avatar.jsx'
+import Loader from './Loader.jsx'
 import { fmtDateTime, timeAgo } from '../utils.js'
 
 const linkText = (l) => l.label || l.url.replace(/^https?:\/\//, '').replace(/\/$/, '')
@@ -24,7 +25,7 @@ export default function GroupRecipients({ groupId, currentId, refreshKey, pro = 
   }, [groupId, refreshKey])
 
   if (error) return <div className="error">{error}</div>
-  if (!data) return <div className="muted small">Loading recipients…</div>
+  if (!data) return <Loader inline label="Loading recipients…" />
 
   const nameById = new Map(data.recipients.map((r) => [r.id, r.recipientName || r.recipient]))
   const links = data.links ?? []

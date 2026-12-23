@@ -3,6 +3,7 @@ import { fetchFeed, fetchInsights, fetchStats, fetchTracking } from '../services
 import { usePolling } from '../hooks.js'
 import { navigate } from '../router.js'
 import Avatar from '../components/Avatar.jsx'
+import Loader from '../components/Loader.jsx'
 import { useIsPro } from '../plan.js'
 import { dayLabel, displayName, emailDetailPath, fmtTime, recipientInfo, timeAgo } from '../utils.js'
 
@@ -121,7 +122,7 @@ export default function LinkTracking({ onUnauthorized }) {
       <div className="link-module-cols">
         <div className="card">
           <h3 className="link-section-title">Recent clicks</h3>
-          {loading && <div className="empty small">Loading…</div>}
+          {loading && <Loader />}
           {!loading && clicks.length === 0 && (
             <div className="empty big">No link clicks yet. Send an email with a link and Mailtix on.</div>
           )}
@@ -169,7 +170,7 @@ export default function LinkTracking({ onUnauthorized }) {
         <div className="link-side">
           <div className="card">
             <h3 className="link-section-title">Top links</h3>
-            {loading && <div className="empty small">Loading…</div>}
+            {loading && <Loader />}
             {!loading && topLinks.length === 0 && <div className="empty small">No clicks in the last 30 days.</div>}
             <ul className="top-links">
               {topLinks.map((l) => (
@@ -183,7 +184,7 @@ export default function LinkTracking({ onUnauthorized }) {
 
           <div className="card">
             <h3 className="link-section-title">Emails with clicks</h3>
-            {loading && <div className="empty small">Loading…</div>}
+            {loading && <Loader />}
             {!loading && emails.length === 0 && <div className="empty small">None yet.</div>}
             <ul className="clicked-emails">
               {emails.map((t) => {

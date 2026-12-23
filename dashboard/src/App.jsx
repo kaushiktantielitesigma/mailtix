@@ -11,8 +11,9 @@ import GoogleCallback from './pages/GoogleCallback.jsx'
 import About from './pages/About.jsx'
 import Privacy from './pages/Privacy.jsx'
 import Contact from './pages/Contact.jsx'
+import Uninstall from './pages/Uninstall.jsx'
 
-const PUBLIC = new Set(['/', '/login', '/getting-started', '/choose-plan', '/pricing', '/plans', '/about', '/privacy', '/contact', '/auth/google'])
+const PUBLIC = new Set(['/', '/login', '/getting-started', '/choose-plan', '/pricing', '/plans', '/about', '/privacy', '/contact', '/uninstall', '/auth/google'])
 
 export default function App() {
   const { pathname } = useLocation()
@@ -61,10 +62,17 @@ export default function App() {
     navigate('/', { replace: true })
   }
 
+  const signOutStay = () => {
+    clearAuth()
+    sendLogoutToExtension()
+    setAuth(null)
+  }
+
   if (pathname === '/auth/google') return <GoogleCallback onSignedIn={signedIn} />
   if (pathname === '/about') return <About />
   if (pathname === '/privacy') return <Privacy />
   if (pathname === '/contact') return <Contact />
+  if (pathname === '/uninstall') return <Uninstall auth={auth} onSignOut={signOutStay} />
   if (pathname === '/getting-started') return <GettingStarted />
   // Public plans page; old paths redirect here.
   if (pathname === '/pricing' || pathname === '/plans' || pathname === '/choose-plan') return <PlansPage />

@@ -1156,6 +1156,123 @@
 .legal-error { color: #b91c1c; font-size: 0.9rem; font-weight: 650; }
 .legal-aside p { margin-top: 12px; }
 
+.uninstall-wrap {
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
+}
+.uninstall-wrap .legal-kicker,
+.uninstall-wrap h1,
+.uninstall-wrap .legal-lead { text-align: left; }
+.uninstall-card { width: 100%; margin-top: 24px; text-align: left; }
+.uninstall-reasons {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.uninstall-legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.legal-form .uninstall-radio {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.legal-form .uninstall-radio input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--lp-blue);
+  cursor: pointer;
+}
+.uninstall-submit { width: 100%; justify-content: center; margin-top: 4px; }
+
+.uninstall-nav-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.uninstall-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--lp-line);
+  background: #ffffff;
+  text-decoration: none;
+  color: var(--lp-ink);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.uninstall-user-pill:hover { border-color: #cbd5e1; background: #f8fafc; }
+.uninstall-user-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--lp-blue);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.uninstall-user-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.uninstall-user-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--lp-ink);
+}
+.uninstall-user-plan {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #d97706;
+}
+.uninstall-user-plan.is-pro { color: var(--lp-blue); }
+.uninstall-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--lp-line);
+  background: #ffffff;
+  color: var(--lp-ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.uninstall-pill-btn:hover { border-color: #cbd5e1; background: #f8fafc; }
+.uninstall-chrome-btn {
+  border-radius: 999px;
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .uninstall-user-pill { display: none; }
+}
+
 @media (max-width: 800px) {
   .legal-grid { grid-template-columns: 1fr; }
 }

@@ -1172,3 +1172,39 @@ td.num {
     min-width: 56px;
   }
 }
+
+.mt-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 16px;
+  color: var(--muted, #64748b);
+}
+.mt-loader.is-inline {
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: 12px 0;
+  gap: 8px;
+}
+.mt-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid #e2e8f0;
+  border-top-color: #2563eb;
+  animation: mt-spin 0.75s linear infinite;
+}
+.mt-loader.is-inline .mt-spinner {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+.mt-loader-label {
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+@keyframes mt-spin {
+  to { transform: rotate(360deg); }
+}

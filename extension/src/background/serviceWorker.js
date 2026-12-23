@@ -329,8 +329,17 @@ function ensureAlarm() {
   })
 }
 
+function setUninstallUrl() {
+  try {
+    chrome.runtime.setUninstallURL(`${DASHBOARD_URL}/uninstall`)
+  } catch {
+    /* ignore invalid URL in test environments */
+  }
+}
+
 chrome.runtime.onInstalled.addListener((details) => {
   ensureAlarm()
+  setUninstallUrl()
   checkForNewOpens()
   // First install: start the onboarding flow (Connect Gmail -> Pricing -> Gmail).
   if (details.reason === 'install') {
@@ -339,10 +348,12 @@ chrome.runtime.onInstalled.addListener((details) => {
 })
 chrome.runtime.onStartup.addListener(() => {
   ensureAlarm()
+  setUninstallUrl()
   checkForNewOpens()
 })
 chrome.alarms.onAlarm.addListener((a) => a.name === POLL_ALARM && checkForNewOpens())
 ensureAlarm()
+setUninstallUrl()
 
 chrome.notifications.onClicked.addListener(() => {
   chrome.tabs.create({ url: 'https://mail.google.com/' })

@@ -4,6 +4,7 @@ import { navigate } from '../router.js'
 import StatusBadge from '../components/StatusBadge.jsx'
 import GroupRecipients from '../components/GroupRecipients.jsx'
 import GmailPermissionNote from '../components/GmailPermissionNote.jsx'
+import Loader from '../components/Loader.jsx'
 import { useIsPro } from '../plan.js'
 import { displayName, fmtDateTime, gmailOpenUrl, sortRecipients, timeAgo } from '../utils.js'
 
@@ -106,7 +107,7 @@ export default function EmailDetail({ id, from, onUnauthorized }) {
           <button type="button" className="btn ghost" onClick={() => navigate(backTo)}>← Back</button>
         </div>
 
-        {loading && <div className="empty small">Loading…</div>}
+        {loading && <Loader label="Loading email…" />}
         {error && !email && <div className="error">{error}</div>}
 
         {email && (
@@ -233,7 +234,7 @@ export default function EmailDetail({ id, from, onUnauthorized }) {
                       <span className="tl-dot sent" />
                       <div><b>Sent</b><div className="muted small">{fmtDateTime(email.sentAt)}</div></div>
                     </li>
-                    {events === null && !error && <li className="muted small">Loading…</li>}
+                    {events === null && !error && <li><Loader inline label="Loading timeline…" /></li>}
                     {openTimeline.map((e, i) => (
                       <li key={i}>
                         <span className="tl-dot open" />
