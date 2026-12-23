@@ -110,6 +110,7 @@ export const subscribeNewsletter = (email) => request('/api/subscribe', { method
 
 /** Contact page. `website` is a honeypot and should stay empty. */
 export const sendContact = (body) => request('/api/contact', { method: 'POST', body })
+export const sendUninstallFeedback = (body) => request('/api/feedback/uninstall', { method: 'POST', body })
 
 /** Whop Pro checkout: { configured, periods } */
 export const fetchBillingStatus = () => request('/api/billing/status')

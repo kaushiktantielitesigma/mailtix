@@ -4,6 +4,7 @@ import { usePolling } from '../hooks.js'
 import { navigate, useLocation } from '../router.js'
 import { getSeenAt } from '../seen.js'
 import Avatar from '../components/Avatar.jsx'
+import Loader from '../components/Loader.jsx'
 import { useIsPro } from '../plan.js'
 import { collapseGroupSent, dayLabel, displayName, emailDetailPath, fmtTime, plusOthers, recipientInfo, timeAgo } from '../utils.js'
 
@@ -144,7 +145,7 @@ function Feed({ type, since, onUnauthorized, onSelect, pro }) {
   return (
     <>
       {error && <div className="error">{error}</div>}
-      {loading && <div className="empty small">Loading…</div>}
+      {loading && <Loader label="Loading activity…" />}
       {!loading && items.length === 0 && (
         <div className="empty big">
           {type === 'opens'

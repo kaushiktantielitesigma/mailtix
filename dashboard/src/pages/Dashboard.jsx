@@ -175,11 +175,11 @@ export default function Dashboard({ email, onLogout }) {
         <header className="topbar">
           <div className="topbar-left">
             <h1>{current.label}</h1>
-            {ui.showSignalNote && route.page !== 'settings' && route.page !== 'links' && (
+            {/* {ui.showSignalNote && route.page !== 'settings' && route.page !== 'links' && (
               <p className="muted small topbar-note">
                 “Open detected” is approximate — images can be blocked, cached, or preloaded.
               </p>
-            )}
+            )} */}
             {route.page === 'links' && (
               <p className="muted small topbar-note">
                 Track which links get clicked in your emails. Included in Pro.
